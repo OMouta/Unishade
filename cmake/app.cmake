@@ -88,6 +88,7 @@ set(CORE_SOURCES
     "${SRC_DIR}/gpu/gpu.cpp"
     "${SRC_DIR}/gpu/upscale.cpp"
     "${SRC_DIR}/setup/setup.cpp"
+    "${SRC_DIR}/ui/debug_view.cpp"
     "${SRC_DIR}/ui/kit.cpp"
     "${SRC_DIR}/ui/launcher_ui.cpp"
     "${SRC_DIR}/ui/tray.cpp"

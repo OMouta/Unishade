@@ -6,8 +6,8 @@ function(unishade_test name)
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
-# The launcher without a window, with its own build of Dear ImGui.
-unishade_test(launcher_ui_tests src/ui/launcher_ui.cpp src/ui/tray.cpp src/ui/kit.cpp
+# The launcher and the debug view without a window, with their own build of Dear ImGui.
+unishade_test(launcher_ui_tests src/ui/launcher_ui.cpp src/ui/tray.cpp src/ui/debug_view.cpp src/ui/kit.cpp
     "${IMGUI_DIR}/imgui.cpp" "${IMGUI_DIR}/imgui_draw.cpp" "${IMGUI_DIR}/imgui_tables.cpp" "${IMGUI_DIR}/imgui_widgets.cpp")
 target_include_directories(launcher_ui_tests PRIVATE "${IMGUI_DIR}")
 # Dear ImGui's test engine hooks tell the tests where each control is.

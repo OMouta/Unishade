@@ -236,6 +236,7 @@ The add-on host. The interface add-ons are built against is `addons/unishade_add
 | `ui.cpp`, `ui.h` | Fills in what the launcher shows, in its window and over the game as the menu, and carries out what the user does |
 | `launcher_ui.cpp`, `launcher_ui.h` | The launcher's design, drawn with Dear ImGui |
 | `tray.cpp`, `tray.h` | The menu's tray: the preset's effects as tiles, the menu's buttons and the sheets that grow out of it |
+| `debug_view.cpp`, `debug_view.h` | The debug view: plain lines of text over the game, each a name and its value |
 | `kit.cpp`, `kit.h` | Unishade's look in Dear ImGui: colors, text sizes and controls. Setup uses it too |
 | `theme.h` | Unishade's colors |
 | `caption.h` | The launcher window's title bar, and which parts of it move the window |

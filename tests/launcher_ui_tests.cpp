@@ -1,3 +1,4 @@
+#include "ui/debug_view.h"
 #include "ui/kit.h"
 
 #include <imgui_internal.h>
@@ -509,6 +510,24 @@ bool DebugInfoTests(Host& host)
     ok &= Check(Find("more") && !Find("debug info"), "the tray on the game's page has none");
     return ok;
 }
+// The debug view is lines of text over the game, which the mouse goes through.
+bool DebugViewTests()
+{
+    bool ok = true;
+    debug_view::Model model;
+    model.metrics = { { "Shown", "60 fps" }, { "Skipped", "40% of frames", true }, { "GPU", "A graphics card" } };
+    const float scale = kit::scale;
+    ImGui::NewFrame();
+    // Dear ImGui starts every frame with a window of its own.
+    const size_t controls = items.size();
+    const int windows = ImGui::GetCurrentContext()->WindowsActiveCount;
+    debug_view::Draw(model, 2);
+    ok &= Check(ImGui::GetForegroundDrawList()->VtxBuffer.Size > 0, "the debug view draws its lines over everything else");
+    ok &= Check(items.size() == controls && ImGui::GetCurrentContext()->WindowsActiveCount == windows, "and makes nothing that takes input");
+    ok &= Check(kit::scale == scale, "it leaves the scale of what is drawn after it alone");
+    ImGui::Render();
+    return ok;
+}
 // The first time Unishade starts, the window offers the games found installed.
 bool FoundTests(Host& host)
 {
@@ -831,6 +850,7 @@ int main()
         Host host;
         ok &= DebugInfoTests(host);
     }
+    ok &= DebugViewTests();
     {
         Host host;
         ok &= DarkTests(host);
