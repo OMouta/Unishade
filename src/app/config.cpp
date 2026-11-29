@@ -428,13 +428,13 @@ bool SaveSettings(const Settings& settings)
     ini.Set("HOST", "ScreenshotTwoFiles", settings.shotTwoFiles ? "1" : "0");
     ini.Set("HOST", "MenuHints", settings.menuHints ? "1" : "0");
     ini.Set("HOST", "DarkMenu", settings.darkMenu ? "1" : "0");
+    ini.Set("HOST", "DebugInfo", settings.debugInfo ? "1" : "0");
 #ifdef __APPLE__
     ini.Set("HOST", "SkipTitleBar", settings.skipTitleBar ? "1" : "0");
 #endif
 #ifdef _WIN32
     ini.Set("HOST", "DiscordPresence", settings.discordPresence ? "1" : "0");
     ini.Set("HOST", "CheckForUpdates", settings.updateChecks ? "1" : "0");
-    ini.Set("HOST", "DebugInfo", settings.debugInfo ? "1" : "0");
     ini.Set("HOST", "KeepEffectsVisible", settings.keepEffectsVisible ? "1" : "0");
 #endif
     if (WriteFile(path, ini.Text()))
