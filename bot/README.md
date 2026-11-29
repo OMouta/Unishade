@@ -37,7 +37,7 @@ The bot needs **Create Private Threads**, **Send Messages in Threads** and **Man
 
 ## Context
 
-The bot always reads the docs in `website/src/content/docs`. To give it more, such as an announcement, right-click a message and pick **Apps > Add to context**. **Remove from context** takes it out again, and `/context` lists what's in. Only members who can manage the server see these.
+The bot always reads the docs in `website/src/content/docs` and `bot/internals.md`, notes on how Unishade works inside that the site doesn't show. Update the notes when the implementation they describe changes. To give it more, such as an announcement, right-click a message and pick **Apps > Add to context**. **Remove from context** takes it out again, and `/context` lists what's in. Only members who can manage the server see these.
 
 With the question, the bot also reads the 10 messages before it, the message it replies to, the first message of the thread, and the two newest text files attached in all of those, such as `Unishade.log`. Pictures in the message and in the one it replies to go along too, when the model takes images.
 

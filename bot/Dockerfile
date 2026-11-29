@@ -6,5 +6,6 @@ WORKDIR /app/bot
 COPY bot/package.json bot/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --prod
 COPY bot/src ./src
+COPY bot/internals.md ./internals.md
 COPY website/src/content/docs /app/website/src/content/docs
 CMD ["node", "src/index.ts"]

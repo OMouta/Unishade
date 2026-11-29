@@ -36,6 +36,9 @@ const docs = readdirSync(docsDir)
     return `<page title="${title}" url="${site}/docs/${name.replace(/\.md$/, "")}/">\n${content}\n</page>`;
   });
 
+// How Unishade works underneath, written for the bot alone. The site doesn't show it, so it has no page to link.
+const internals = `<internals>\n${readFileSync(path.join(here, "../internals.md"), "utf8").trim()}\n</internals>`;
+
 const saved: SavedMessage[] = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
 
 function save() {
@@ -67,5 +70,5 @@ export function removeMessage(id: string): boolean {
 // Everything the bot answers from.
 export function renderContext(): string {
   const messages = saved.map(({ posted, text }) => `<message posted="${posted}">\n${text}\n</message>`);
-  return [...docs, ...messages].join("\n\n");
+  return [...docs, internals, ...messages].join("\n\n");
 }
