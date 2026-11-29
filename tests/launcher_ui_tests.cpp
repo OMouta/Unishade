@@ -510,22 +510,110 @@ bool DebugInfoTests(Host& host)
     ok &= Check(Find("more") && !Find("debug info"), "the tray on the game's page has none");
     return ok;
 }
-// The debug view is lines of text over the game, which the mouse goes through.
+// What the user does with the debug view, kept in the model the next frame draws.
+class DebugHost final : public debug_view::Host
+{
+public:
+    debug_view::Model model;
+    std::vector<std::string> calls;
+
+    void Place(float x, float y) override
+    {
+        model.x = x;
+        model.y = y;
+        calls.push_back("place");
+    }
+    void SetSize(int percent) override
+    {
+        model.size = percent;
+        calls.push_back("size");
+    }
+};
+
+void DebugFrame(DebugHost& host)
+{
+    items.clear();
+    ImGui::NewFrame();
+    debug_view::Draw(host.model, host, 1);
+    ImGui::Render();
+}
+
+// Presses the left button on a control of the debug view, moves the mouse that far and lets go. Returns false when
+// there is no such control.
+bool DebugDrag(DebugHost& host, const char* label, float x, float y)
+{
+    const std::optional<ImVec2> from = Find(label);
+    if (!from)
+        return false;
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(from->x, from->y);
+    DebugFrame(host);
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    DebugFrame(host);
+    for (int step = 1; step <= 8; ++step)
+    {
+        io.AddMousePosEvent(from->x + x * static_cast<float>(step) / 8, from->y + y * static_cast<float>(step) / 8);
+        DebugFrame(host);
+    }
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    DebugFrame(host);
+    DebugFrame(host);
+    return true;
+}
+
+// The debug view is lines of text over the game, which the mouse goes through until the menu opens. Then it can be
+// moved and sized, and it stays on the game.
 bool DebugViewTests()
 {
     bool ok = true;
-    debug_view::Model model;
-    model.metrics = { { "Shown", "60 fps" }, { "Skipped", "40% of frames", true }, { "GPU", "A graphics card" } };
+    ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 display = io.DisplaySize;
+    DebugHost host;
+    host.model.metrics = { { "Shown", "60 fps" }, { "Skipped", "40% of frames", true }, { "GPU", "A graphics card" } };
     const float scale = kit::scale;
     ImGui::NewFrame();
     // Dear ImGui starts every frame with a window of its own.
     const size_t controls = items.size();
     const int windows = ImGui::GetCurrentContext()->WindowsActiveCount;
-    debug_view::Draw(model, 2);
+    debug_view::Draw(host.model, host, 2);
     ok &= Check(ImGui::GetForegroundDrawList()->VtxBuffer.Size > 0, "the debug view draws its lines over everything else");
     ok &= Check(items.size() == controls && ImGui::GetCurrentContext()->WindowsActiveCount == windows, "and makes nothing that takes input");
     ok &= Check(kit::scale == scale, "it leaves the scale of what is drawn after it alone");
     ImGui::Render();
+
+    const auto about = [](float value, float expected) { return std::abs(value - expected) <= 2; };
+    const auto onGame = [&] {
+        const std::optional<ImVec2> bar = Find("move"), corner = Find("size");
+        return bar && corner && bar->x > 0 && bar->y > 0 && corner->x > 0 && corner->x < io.DisplaySize.x && corner->y < io.DisplaySize.y;
+    };
+    host.model.editing = true;
+    DebugFrame(host);
+    const std::optional<ImVec2> start = Find("move");
+    ok &= Check(start && start->x > display.x / 2 && start->y < display.y / 4 && onGame(), "with the menu open it has a bar, at the top right of the game");
+    ok &= Check(DebugDrag(host, "move", -400, 300) && host.calls == std::vector<std::string>{ "place" }, "dragging the bar moves it");
+    const std::optional<ImVec2> moved = Find("move");
+    ok &= Check(start && moved && about(moved->x, start->x - 400) && about(moved->y, start->y + 300), "to where it was let go");
+    DebugDrag(host, "move", 3000, 3000);
+    ok &= Check(host.model.x == 1 && host.model.y == 1 && onGame(), "let go past the game's corner, it is kept in that corner");
+    io.DisplaySize = ImVec2(500, 400);
+    DebugFrame(host);
+    ok &= Check(onGame(), "and stays on the game when the game's window gets smaller");
+    io.DisplaySize = display;
+    const std::optional<ImVec2> kept = Find("size"), keptBar = Find("move");
+    host.model.x = host.model.y = 0.2f;
+    DebugFrame(host);
+    const std::optional<ImVec2> loose = Find("size"), looseBar = Find("move");
+    ok &= Check(kept && keptBar && loose && looseBar && kept->x < keptBar->x && loose->x > looseBar->x, "its corner is on the side it grows toward");
+
+    host.calls.clear();
+    ok &= Check(DebugDrag(host, "size", 60, 0) && host.model.size > 100 && host.calls == std::vector<std::string>{ "size" }, "dragging the corner makes it bigger");
+    DebugDrag(host, "size", -3000, 0);
+    ok &= Check(host.model.size == debug_view::kSmallestSize, "down to its smallest size");
+    DebugDrag(host, "size", 3000, 0);
+    ok &= Check(host.model.size == debug_view::kLargestSize && onGame(), "and up to its largest");
+    host.model.editing = false;
+    DebugFrame(host);
+    ok &= Check(!Find("move") && !Find("size"), "the bar and the corner go when the menu closes");
     return ok;
 }
 // The first time Unishade starts, the window offers the games found installed.

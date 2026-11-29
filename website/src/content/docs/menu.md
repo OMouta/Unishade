@@ -52,7 +52,9 @@ The camera button opens the screenshot's settings. **Take screenshot** saves one
 
 ## Debug info
 
-The button with the pulse line shows or hides the [debug info](/docs/games/#performance) at the top of the game.
+The button with the pulse line shows or hides the [debug info](/docs/games/#performance). It starts at the top right of the game.
+
+While the menu is open, drag the bar along its top to move it, and its corner to make the text bigger or smaller.
 
 ## Look
 

@@ -379,6 +379,18 @@ Settings LoadSettings()
             settings.menuY = menuY;
         }
     }
+    if (ini.Get("HOST", "DebugInfoX", value) && ini.Get("HOST", "DebugInfoY", y))
+    {
+        const float debugX = std::strtof(value.c_str(), nullptr), debugY = std::strtof(y.c_str(), nullptr);
+        if (debugX >= 0 && debugX <= 1 && debugY >= 0 && debugY <= 1)
+        {
+            settings.debugInfoX = debugX;
+            settings.debugInfoY = debugY;
+        }
+    }
+    // The view keeps a size it is given between its smallest and largest.
+    if (ini.Get("HOST", "DebugInfoSize", value))
+        settings.debugInfoSize = std::atoi(value.c_str());
     if (ini.Get("HOST", "MenuButtons", value))
         settings.menuButtons = value == "1" ? 1 : value == "2" ? 2 : 0;
     if (ini.Get("HOST", "MenuOpacity", value))
@@ -429,6 +441,12 @@ bool SaveSettings(const Settings& settings)
     ini.Set("HOST", "MenuHints", settings.menuHints ? "1" : "0");
     ini.Set("HOST", "DarkMenu", settings.darkMenu ? "1" : "0");
     ini.Set("HOST", "DebugInfo", settings.debugInfo ? "1" : "0");
+    char debugPlace[16];
+    std::snprintf(debugPlace, sizeof(debugPlace), "%.3f", settings.debugInfoX);
+    ini.Set("HOST", "DebugInfoX", debugPlace);
+    std::snprintf(debugPlace, sizeof(debugPlace), "%.3f", settings.debugInfoY);
+    ini.Set("HOST", "DebugInfoY", debugPlace);
+    ini.Set("HOST", "DebugInfoSize", std::to_string(settings.debugInfoSize));
 #ifdef __APPLE__
     ini.Set("HOST", "SkipTitleBar", settings.skipTitleBar ? "1" : "0");
 #endif

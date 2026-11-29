@@ -62,8 +62,12 @@ struct Settings
     bool discordPresence = true;
     // Windows only: GitHub is asked for a newer Unishade when it starts.
     bool updateChecks = true;
-    // Frame rates and frame times show at the top of the game.
+    // Frame rates and frame times show over the game.
     bool debugInfo = false;
+    // Where they were left over the game and their size in percent, as debug_view::Model's x, y and size.
+    float debugInfoX = 1;
+    float debugInfoY = 0;
+    int debugInfoSize = 100;
     // Effects stay over the game while another window is in front of it, where platform::OverlayCanStayBehind.
     bool keepEffectsVisible = true;
     // The menu's size on top of the one that follows the game's window, to the percent.

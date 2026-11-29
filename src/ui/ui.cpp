@@ -381,7 +381,7 @@ constexpr const char* kShortcutDescriptions[] = {
     "Saves the same moment with and without effects.",
     "Switches to the next preset in the game's list.",
     "Switches to the preset before it.",
-    "Frame rates and frame times, at the top of the game.",
+    "Frame rates and frame times over the game.",
 };
 static_assert(std::size(kShortcutDescriptions) == std::size(kShortcuts));
 
@@ -561,13 +561,42 @@ void DrawAddons(App& app, float menuScale)
     app.addons.Draw(draw);
 }
 
-// Frame rates and frame times as lines of text at the top right of the game, while the setting asks for them.
-void DrawDebugInfo(App& app, float menuScale)
+// What the user does with the debug view while the menu is open.
+class DebugHost final : public debug_view::Host
+{
+public:
+    explicit DebugHost(App& app) : app(app) {}
+
+    void Place(float x, float y) override
+    {
+        app.settings.debugInfoX = x;
+        app.settings.debugInfoY = y;
+        SaveSettings(app.settings);
+    }
+
+    void SetSize(int percent) override
+    {
+        app.settings.debugInfoSize = percent;
+        SaveSettings(app.settings);
+    }
+
+private:
+    App& app;
+};
+
+// Frame rates and frame times as lines of text over the game, while the setting asks for them. scale is the menu's
+// without the menu size of Settings, since the view has a size of its own.
+void DrawDebugInfo(App& app, float scale)
 {
     if (!app.settings.debugInfo || !app.active)
         return;
     const FrameStats& stats = app.frameStats;
     debug_view::Model model;
+    model.x = app.settings.debugInfoX;
+    model.y = app.settings.debugInfoY;
+    model.size = app.settings.debugInfoSize;
+    // On its way out the menu has given the mouse back to the game.
+    model.editing = app.menuOpen;
     char text[64];
     // Nothing is counted until the first second is over.
     const auto counted = [&](const char* name, bool caution = false) {
@@ -598,7 +627,8 @@ void DrawDebugInfo(App& app, float menuScale)
     snprintf(text, sizeof(text), "%d on", static_cast<int>(std::count_if(techniques.begin(), techniques.end(), [](const auto& technique) { return technique.enabled; })));
     model.metrics.push_back({ "Effects", text });
     model.metrics.push_back({ "GPU", gpu.properties.deviceName });
-    debug_view::Draw(model, menuScale);
+    DebugHost host(app);
+    debug_view::Draw(model, host, scale);
 }
 
 // Launcher
@@ -2821,6 +2851,6 @@ void DrawOverlay(App& app)
     PushSize(14.5f);
     DrawUiMask(app);
     DrawToast(app);
-    DrawDebugInfo(app, menuScale);
+    DrawDebugInfo(app, menuScale / app.settings.menuScale);
     ImGui::PopFont();
 }
