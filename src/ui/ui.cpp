@@ -665,6 +665,23 @@ void DrawDebugInfo(App& app, float scale)
     hidden("display", "Display", text);
     hidden("upscaling", "Upscaling", app.effectResolution == 100 ? "Off" : facts.upscaled ? "FSR 1" : "Bilinear");
     hidden("capture", "Capture", facts.hdr ? "On the graphics card, in HDR" : facts.onGpu ? "On the graphics card" : "Through memory");
+    // A bar for each of the last 60 seconds, as high as the frames shown: plain while nearly every frame of the game is
+    // shown, yellow while some are left out and red while most are. The line over them is the rate capture gets.
+    debug_view::Graph rates{ .width = 3, .room = FrameStats::kSeconds, .least = 30, .lined = true };
+    for (size_t i = 0; i < stats.Seconds(); ++i)
+    {
+        const FrameStats::Second second = stats.SecondAt(i);
+        const float share = second.game > 0 ? second.shown / second.game : 1;
+        rates.bars.push_back({ second.shown, second.game, share >= 0.95f ? 0 : share >= 0.6f ? 1 : 2 });
+    }
+    model.metrics.push_back({ "frame_rates", "Frame rates", "", false, false, {}, std::move(rates) });
+    // The last frames' times. The red ones took longer than the game takes to draw its next frame, so Unishade cannot
+    // show every frame.
+    debug_view::Graph times{ .width = 2, .room = 90, .least = 4 };
+    const float budget = stats.ready && stats.gameFps > 0 ? static_cast<float>(1000 / stats.gameFps) : FLT_MAX;
+    for (size_t i = 0; i < stats.Frames(); ++i)
+        times.bars.push_back({ stats.FrameAt(i), 0, stats.FrameAt(i) > budget ? 2 : 0 });
+    model.metrics.push_back({ "frame_times", "Frame times", "", false, false, {}, std::move(times) });
     DebugHost host(app);
     debug_view::Draw(model, host, scale);
 }

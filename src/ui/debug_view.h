@@ -5,6 +5,8 @@
 // bigger or smaller, and its lines hidden and put in another order. A host fills in a Model and carries out what the
 // user does through Host, as for the launcher. Text is UTF-8.
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +16,22 @@ struct Row
 {
     std::string name;
     std::string value;
+};
+
+// A graph in place of a value, two lines high: bars side by side, the newest at the right, with nothing behind them.
+struct Graph
+{
+    struct Bar
+    {
+        float value = 0;
+        float line = 0; // where the line over the bars is, when the graph has one
+        int tone = 0;   // 0 as any value, 1 worth a look, 2 bad
+    };
+    std::vector<Bar> bars; // oldest first. The newest are drawn when there are more than there is room for.
+    float width = 2;       // of a bar at 100%
+    size_t room = 60;      // the bars it is wide enough for
+    float least = 1;       // the value at its top is at least this
+    bool lined = false;
 };
 
 // A line: a name and its value.
@@ -27,6 +45,8 @@ struct Metric
     // Lines it shows in place of its own, such as each effect's time. They are hidden and moved as one, and without
     // any it shows its own line.
     std::vector<Row> rows;
+    // Or a graph beside its name, in place of its value.
+    std::optional<Graph> graph;
 };
 
 // The sizes the view goes between, in percent.

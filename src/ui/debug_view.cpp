@@ -32,11 +32,14 @@ constexpr float kCorner = 14; // the corner that sizes the view
 constexpr float kLeast = 48;  // the narrowest the view is while the menu is open, for its bar and its corner
 // How much of a hidden line shows while the menu is open.
 constexpr float kHidden = 0.5f;
+// A graph is this many lines high.
+constexpr float kGraphLines = 2;
 
 // The lines have to read over any picture, so they are light with a dark line around them, whatever the menu's theme.
 constexpr ImU32 kName = IM_COL32(204, 206, 218, 255);
 constexpr ImU32 kValue = IM_COL32_WHITE;
 constexpr ImU32 kCaution = Color(theme::kWarning);
+constexpr ImU32 kBad = Color(theme::kError);
 constexpr ImU32 kOutline = IM_COL32_BLACK;
 
 // What the view keeps between frames.
@@ -266,6 +269,38 @@ std::string Toggled(const Model& model, std::vector<Entry> entries, size_t metri
     return Lines(model, entries);
 }
 
+float BarWidth(const Graph& graph)
+{
+    return std::max(std::round(S(graph.width)), 1.0f);
+}
+
+// A graph from min, this high. The bars stand side by side with one dark line around all of them, which is how they
+// read over any picture with nothing behind them.
+void Plot(const Pen& pen, const Graph& graph, ImVec2 min, float height)
+{
+    const float bar = BarWidth(graph), base = min.y + height, right = min.x + bar * static_cast<float>(graph.room);
+    const size_t count = std::min(graph.bars.size(), graph.room);
+    const Graph::Bar* const bars = graph.bars.data() + (graph.bars.size() - count);
+    float top = std::max(graph.least, FLT_MIN);
+    for (size_t i = 0; i < count; ++i)
+        top = std::max({ top, bars[i].value, graph.lined ? bars[i].line : 0.0f });
+    const auto x = [&](size_t i) { return right - bar * static_cast<float>(count - i); };
+    // A value of nothing still has a bar, a pixel high.
+    const auto y = [&](float value) { return base - std::max(std::round(height * std::max(value, 0.0f) / top), 1.0f); };
+    const ImVec2 around(pen.outline, pen.outline);
+    for (size_t i = 0; i < count; ++i)
+        pen.draw->AddRectFilled(ImVec2(x(i), y(bars[i].value)) - around, ImVec2(x(i) + bar, base) + around, kOutline);
+    for (size_t i = 0; i < count; ++i)
+        pen.draw->AddRectFilled(ImVec2(x(i), y(bars[i].value)), ImVec2(x(i) + bar, base), bars[i].tone == 0 ? kName : bars[i].tone == 1 ? kCaution : kBad);
+    if (!graph.lined || count < 2)
+        return;
+    std::vector<ImVec2> points;
+    for (size_t i = 0; i < count; ++i)
+        points.emplace_back(x(i) + bar / 2, y(bars[i].line));
+    pen.draw->AddPolyline(points.data(), static_cast<int>(points.size()), kOutline, ImDrawFlags_None, pen.outline * 3);
+    pen.draw->AddPolyline(points.data(), static_cast<int>(points.size()), kValue, ImDrawFlags_None, pen.outline);
+}
+
 // The dot before a line, which shows or hides it: filled while the line shows, a ring while it is hidden.
 void Dot(const Pen& pen, ImVec2 center, bool on, bool hovered)
 {
@@ -306,7 +341,9 @@ void Draw(const Model& model, Host& host, float windowScale)
 
     const float line = std::round(S(kLine));
     // A metric with rows is as high as its rows.
-    const auto height = [&](size_t metric) { return line * static_cast<float>(std::max<size_t>(model.metrics[metric].rows.size(), 1)); };
+    const auto height = [&](size_t metric) {
+        return line * (model.metrics[metric].graph ? kGraphLines : static_cast<float>(std::max<size_t>(model.metrics[metric].rows.size(), 1)));
+    };
     float names = 0, values = 0, others = 0, listed = 0;
     ImGuiID lines = ImHashData(&kit::scale, sizeof(kit::scale));
     const auto measure = [&](const std::string& name, const std::string& value) {
@@ -320,6 +357,8 @@ void Draw(const Model& model, Host& host, float windowScale)
             measure(model.metrics[metric].name, model.metrics[metric].value);
         for (const Row& row : model.metrics[metric].rows)
             measure(row.name, row.value);
+        if (const std::optional<Graph>& graph = model.metrics[metric].graph)
+            values = std::max(values, BarWidth(*graph) * static_cast<float>(graph->room));
         listed += height(metric);
     }
     for (const size_t metric : hidden)
@@ -341,10 +380,15 @@ void Draw(const Model& model, Host& host, float windowScale)
     const ImVec2 max = min + size;
     const ImVec2 origin(min.x + std::round(S(kGutter)), min.y + std::round(S(kGrab)));
     const float inset = std::round((line - ImGui::GetFontSize()) / 2);
-    // A metric's line, or its rows, from top down.
+    // A metric's line, its graph or its rows, from top down.
     const auto write = [&](const Metric& metric, float top) {
         const ImVec2 at(origin.x, origin.y + top + inset);
-        if (metric.rows.empty())
+        if (metric.graph)
+        {
+            Write(pen, at, metric.name, kName);
+            Plot(pen, *metric.graph, ImVec2(origin.x + names, origin.y + top + inset), line * kGraphLines - inset * 2);
+        }
+        else if (metric.rows.empty())
         {
             Write(pen, at, metric.name, kName);
             Write(pen, at + ImVec2(names, 0), metric.value, metric.caution ? kCaution : kValue);
