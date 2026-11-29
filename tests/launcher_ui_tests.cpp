@@ -528,6 +528,11 @@ public:
         model.size = percent;
         calls.push_back("size");
     }
+    void SetLines(const std::string& lines) override
+    {
+        model.lines = lines;
+        calls.push_back("lines " + lines);
+    }
 };
 
 void DebugFrame(DebugHost& host)
@@ -538,11 +543,11 @@ void DebugFrame(DebugHost& host)
     ImGui::Render();
 }
 
-// Presses the left button on a control of the debug view, moves the mouse that far and lets go. Returns false when
-// there is no such control.
-bool DebugDrag(DebugHost& host, const char* label, float x, float y)
+// Presses the left button on the nth control of the debug view with a label, moves the mouse that far and lets go.
+// Returns false when there is no such control.
+bool DebugDrag(DebugHost& host, const char* label, float x, float y, size_t nth = 0)
 {
-    const std::optional<ImVec2> from = Find(label);
+    const std::optional<ImVec2> from = Find(label, nth);
     if (!from)
         return false;
     ImGuiIO& io = ImGui::GetIO();
@@ -562,14 +567,18 @@ bool DebugDrag(DebugHost& host, const char* label, float x, float y)
 }
 
 // The debug view is lines of text over the game, which the mouse goes through until the menu opens. Then it can be
-// moved and sized, and it stays on the game.
+// moved and sized, its lines hidden and put in another order, and it stays on the game.
 bool DebugViewTests()
 {
     bool ok = true;
     ImGuiIO& io = ImGui::GetIO();
     const ImVec2 display = io.DisplaySize;
     DebugHost host;
-    host.model.metrics = { { "Shown", "60 fps" }, { "Skipped", "40% of frames", true }, { "GPU", "A graphics card" } };
+    // Three lines that show, and one that starts hidden.
+    host.model.metrics = { { "shown", "Shown", "60 fps" },
+                           { "skipped", "Skipped", "40% of frames", true },
+                           { "gpu", "GPU", "A graphics card" },
+                           { "limit", "Frame limit", "Off", false, false } };
     const float scale = kit::scale;
     ImGui::NewFrame();
     // Dear ImGui starts every frame with a window of its own.
@@ -611,9 +620,43 @@ bool DebugViewTests()
     ok &= Check(host.model.size == debug_view::kSmallestSize, "down to its smallest size");
     DebugDrag(host, "size", 3000, 0);
     ok &= Check(host.model.size == debug_view::kLargestSize && onGame(), "and up to its largest");
+
+    // The lines that show come first, then the hidden one.
+    host.model.size = 100;
+    host.calls.clear();
+    DebugFrame(host);
+    ok &= Check(Count("line") == 3 && Count("on") == 4, "a line that shows can be dragged, and every line has a dot");
+    ok &= Check(DebugDrag(host, "on", 0, 0) && host.calls == std::vector<std::string>{ "lines -shown,skipped,gpu,-limit" }, "the dot of a line that shows hides it");
+    ok &= Check(Count("line") == 2 && Count("on") == 4, "a hidden line is listed under the ones that show");
+    ok &= Check(DebugDrag(host, "on", 0, 0, 3) && host.model.lines == "-shown,skipped,gpu,limit", "where its dot shows it again");
+    ok &= Check(DebugDrag(host, "line", 0, 40) && host.model.lines == "-shown,gpu,limit,skipped", "dragging a line down puts it under the lines it passed");
+    ok &= Check(DebugDrag(host, "line", 0, -20, 2) && host.model.lines == "-shown,gpu,skipped,limit", "and dragging one up puts it over the line above it");
+    host.calls.clear();
+    DebugDrag(host, "line", 0, 2);
+    ok &= Check(host.calls.empty(), "a press that does not move leaves the lines as they are");
+    host.model.lines = "gpu,gone,-skipped";
+    DebugFrame(host);
+    DebugDrag(host, "on", 0, 0);
+    ok &= Check(host.model.lines == "-gpu,-skipped,shown,-limit", "a line the kept order does not name comes after the others, shown or hidden as it starts");
+
     host.model.editing = false;
     DebugFrame(host);
-    ok &= Check(!Find("move") && !Find("size"), "the bar and the corner go when the menu closes");
+    ok &= Check(!Find("move") && !Find("size") && !Find("on"), "the bar, the corner and the dots go when the menu closes");
+    const auto drawn = [&] {
+        ImGui::NewFrame();
+        debug_view::Draw(host.model, host, 1);
+        const int vertices = ImGui::GetForegroundDrawList()->VtxBuffer.Size;
+        ImGui::Render();
+        return vertices;
+    };
+    host.model.lines.clear();
+    const int usual = drawn();
+    host.model.lines = "-skipped";
+    const int fewer = drawn();
+    host.model.lines = "limit";
+    const int more = drawn();
+    host.model.lines = "-shown,-skipped,-gpu";
+    ok &= Check(fewer > 0 && fewer < usual && usual < more && drawn() == 0, "and then only the lines that show are drawn");
     return ok;
 }
 // The first time Unishade starts, the window offers the games found installed.

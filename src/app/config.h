@@ -64,10 +64,12 @@ struct Settings
     bool updateChecks = true;
     // Frame rates and frame times show over the game.
     bool debugInfo = false;
-    // Where they were left over the game and their size in percent, as debug_view::Model's x, y and size.
+    // Where they were left over the game and their size in percent, as debug_view::Model's x, y and size, and its lines:
+    // the order of the lines and the ones hidden.
     float debugInfoX = 1;
     float debugInfoY = 0;
     int debugInfoSize = 100;
+    std::string debugInfoLines;
     // Effects stay over the game while another window is in front of it, where platform::OverlayCanStayBehind.
     bool keepEffectsVisible = true;
     // The menu's size on top of the one that follows the game's window, to the percent.

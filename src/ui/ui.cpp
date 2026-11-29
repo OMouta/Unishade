@@ -580,6 +580,12 @@ public:
         SaveSettings(app.settings);
     }
 
+    void SetLines(const std::string& lines) override
+    {
+        app.settings.debugInfoLines = lines;
+        SaveSettings(app.settings);
+    }
+
 private:
     App& app;
 };
@@ -592,41 +598,44 @@ void DrawDebugInfo(App& app, float scale)
         return;
     const FrameStats& stats = app.frameStats;
     debug_view::Model model;
+    model.lines = app.settings.debugInfoLines;
     model.x = app.settings.debugInfoX;
     model.y = app.settings.debugInfoY;
     model.size = app.settings.debugInfoSize;
     // On its way out the menu has given the mouse back to the game.
     model.editing = app.menuOpen;
     char text[64];
-    // Nothing is counted until the first second is over.
-    const auto counted = [&](const char* name, bool caution = false) {
-        model.metrics.push_back({ name, stats.ready ? text : "-", stats.ready && caution });
+    // Each has an id, which Unishade.ini lists the lines by.
+    const auto line = [&](const char* id, const char* name, const char* value, bool caution = false) {
+        model.metrics.push_back({ id, name, value, caution });
     };
+    // Nothing is counted until the first second is over.
+    const auto counted = [&](const char* id, const char* name, bool caution = false) { line(id, name, stats.ready ? text : "-", stats.ready && caution); };
     snprintf(text, sizeof(text), "%.0f fps", stats.shownFps);
-    counted("Shown");
+    counted("shown", "Shown");
     snprintf(text, sizeof(text), "%.0f fps", stats.gameFps);
-    counted("Captured");
+    counted("captured", "Captured");
     snprintf(text, sizeof(text), "%.1f ms, %.1f at most", stats.averageMs, stats.worstMs);
-    counted("Frame time");
+    counted("frame_time", "Frame time");
     // From when capture got the game's picture to when it was handed to the display, over new pictures only, so none
     // while the game draws nothing.
     if (stats.latencyMs > 0)
         snprintf(text, sizeof(text), "%.1f ms", stats.latencyMs);
     else
         snprintf(text, sizeof(text), "-");
-    counted("Latency");
+    counted("latency", "Latency");
     const double skipped = stats.SkippedPercent();
     snprintf(text, sizeof(text), "%.0f%% of frames", skipped);
-    counted("Skipped", skipped >= 10);
+    counted("skipped", "Skipped", skipped >= 10);
     snprintf(text, sizeof(text), "%u x %u", app.runtime.Width(), app.runtime.Height());
     // The effects' size is already the smaller one where effects run below the game's size.
     if (app.effectResolution != 100)
         snprintf(text, sizeof(text), "%u x %u at %d%%", app.runtime.Width(), app.runtime.Height(), app.effectResolution);
-    model.metrics.push_back({ "Picture", text });
+    line("picture", "Picture", text);
     const auto& techniques = app.runtime.Techniques();
     snprintf(text, sizeof(text), "%d on", static_cast<int>(std::count_if(techniques.begin(), techniques.end(), [](const auto& technique) { return technique.enabled; })));
-    model.metrics.push_back({ "Effects", text });
-    model.metrics.push_back({ "GPU", gpu.properties.deviceName });
+    line("effects", "Effects", text);
+    line("gpu", "GPU", gpu.properties.deviceName);
     DebugHost host(app);
     debug_view::Draw(model, host, scale);
 }

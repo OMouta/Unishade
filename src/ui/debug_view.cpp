@@ -11,6 +11,8 @@
 #include <cmath>
 #include <initializer_list>
 #include <optional>
+#include <string_view>
+#include <utility>
 
 namespace debug_view
 {
@@ -24,8 +26,12 @@ constexpr float kLine = 18;   // from one line to the next
 constexpr float kGap = 12;    // between the names and the values
 constexpr float kMargin = 8;  // from the sides of the game
 constexpr float kGrab = 12;   // over the lines, where the bar that moves the view goes
+constexpr float kGutter = 16; // before the lines, where each line's dot goes
 constexpr float kPad = 8;     // around the lines otherwise
 constexpr float kCorner = 14; // the corner that sizes the view
+constexpr float kLeast = 48;  // the narrowest the view is while the menu is open, for its bar and its corner
+// How much of a hidden line shows while the menu is open.
+constexpr float kHidden = 0.5f;
 
 // The lines have to read over any picture, so they are light with a dark line around them, whatever the menu's theme.
 constexpr ImU32 kName = IM_COL32(204, 206, 218, 255);
@@ -49,6 +55,13 @@ struct State
     float sizeAnchor = 0;
     bool moving = false;
     ImVec2 moveOffset;
+    // The line pressed, by its metric, which is dragged once the mouse has moved far enough, and the order the lines
+    // that show have while it is.
+    std::string held;
+    float heldAt = 0;
+    float heldOffset = 0;
+    bool dragging = false;
+    std::vector<std::string> order;
 };
 State state;
 
@@ -107,15 +120,18 @@ float Width(const Pen& pen, const std::string& text)
     return Walk(pen, text, [](const char*, const char*, float) {});
 }
 
-void Write(const Pen& pen, ImVec2 at, const std::string& text, ImU32 color)
+void Write(const Pen& pen, ImVec2 at, const std::string& text, ImU32 color, float alpha = 1)
 {
     // The whole dark line first, so no letter's line lies over the letter before it.
     static constexpr ImVec2 kAround[] = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
+    // Eight copies lie over each other, so each is fainter than the line they make.
+    const ImU32 dark = spectrum::Alpha(kOutline, alpha * alpha * alpha);
     Walk(pen, text, [&](const char* begin, const char* end, float x) {
         for (const ImVec2& offset : kAround)
-            pen.draw->AddText(at + ImVec2(x, 0) + offset * pen.outline, kOutline, begin, end);
+            pen.draw->AddText(at + ImVec2(x, 0) + offset * pen.outline, dark, begin, end);
     });
-    Walk(pen, text, [&](const char* begin, const char* end, float x) { pen.draw->AddText(at + ImVec2(x, 0), color, begin, end); });
+    const ImU32 light = spectrum::Alpha(color, alpha);
+    Walk(pen, text, [&](const char* begin, const char* end, float x) { pen.draw->AddText(at + ImVec2(x, 0), light, begin, end); });
 }
 
 // A tip at the menu's size, whatever the view's is.
@@ -198,16 +214,89 @@ void Edit(const Model& model, Host& host, const Pen& pen, ImVec2 min, ImVec2 max
         draw->AddLine(from, to, cornered ? kValue : kName, thin);
     }
 }
+
+// A metric's place among the lines, and whether it shows.
+struct Entry
+{
+    size_t metric = 0; // in Model::metrics
+    bool shown = true;
+};
+
+// The metrics in the order Model::lines keeps them, each shown or hidden as it says. The ones it leaves out, as it does
+// a metric that is new, come after them in their own order, shown or hidden as they start.
+std::vector<Entry> Arrange(const Model& model)
+{
+    std::vector<Entry> entries;
+    std::vector<bool> placed(model.metrics.size());
+    for (size_t at = 0; at < model.lines.size();)
+    {
+        const size_t end = std::min(model.lines.find(',', at), model.lines.size());
+        const bool hidden = model.lines[at] == '-';
+        const std::string_view id = std::string_view(model.lines).substr(at + hidden, end - at - hidden);
+        at = end + 1;
+        for (size_t i = 0; i < model.metrics.size(); ++i)
+            if (!placed[i] && model.metrics[i].id == id)
+            {
+                placed[i] = true;
+                entries.push_back({ i, !hidden });
+                break;
+            }
+    }
+    for (size_t i = 0; i < model.metrics.size(); ++i)
+        if (!placed[i])
+            entries.push_back({ i, model.metrics[i].shown });
+    return entries;
+}
+
+// What Model::lines is for the entries.
+std::string Lines(const Model& model, const std::vector<Entry>& entries)
+{
+    std::string lines;
+    for (const Entry& entry : entries)
+        lines += (lines.empty() ? "" : ",") + std::string(entry.shown ? "" : "-") + model.metrics[entry.metric].id;
+    return lines;
+}
+
+// The entries with one of them shown or hidden.
+std::string Toggled(const Model& model, std::vector<Entry> entries, size_t metric, bool shown)
+{
+    for (Entry& entry : entries)
+        if (entry.metric == metric)
+            entry.shown = shown;
+    return Lines(model, entries);
+}
+
+// The dot before a line, which shows or hides it: filled while the line shows, a ring while it is hidden.
+void Dot(const Pen& pen, ImVec2 center, bool on, bool hovered)
+{
+    const float radius = std::max(S(3.5f), 2.5f);
+    pen.draw->AddCircleFilled(center, radius + pen.outline, kOutline);
+    if (on)
+        pen.draw->AddCircleFilled(center, radius, hovered ? kValue : kName);
+    else
+        pen.draw->AddCircle(center, radius - pen.outline / 2, hovered ? kValue : kName, 0, pen.outline);
+}
 } // namespace
 
 void Draw(const Model& model, Host& host, float windowScale)
 {
-    if (model.metrics.empty())
-        return;
     const ImGuiIO& io = ImGui::GetIO();
+    const bool editing = model.editing;
     // The menu takes what was being dragged with it when it closes.
-    if (!model.editing)
-        state.moving = state.sizing = false;
+    if (!editing)
+    {
+        state.moving = state.sizing = state.dragging = false;
+        state.held.clear();
+    }
+    const std::vector<Entry> entries = Arrange(model);
+    // The lines that show, from the top, and the hidden ones, which are listed under them while the menu is open.
+    std::vector<size_t> shown, hidden;
+    for (const Entry& entry : entries)
+        (entry.shown ? shown : hidden).push_back(entry.metric);
+    if (!editing)
+        hidden.clear();
+    if (shown.empty() && hidden.empty())
+        return;
     if (!state.sizing)
         state.size = std::clamp(model.size, kSmallestSize, kLargestSize);
     const float saved = kit::scale;
@@ -215,63 +304,190 @@ void Draw(const Model& model, Host& host, float windowScale)
     PushSize(kText, true);
     Pen pen = PenFor(ImGui::GetForegroundDrawList());
 
-    float names = 0, values = 0;
-    ImGuiID shown = ImHashData(&kit::scale, sizeof(kit::scale));
-    for (const Metric& metric : model.metrics)
+    float names = 0, values = 0, others = 0;
+    ImGuiID lines = ImHashData(&kit::scale, sizeof(kit::scale));
+    for (const size_t metric : shown)
     {
-        names = std::max(names, Width(pen, metric.name));
-        values = std::max(values, Width(pen, metric.value));
-        shown = ImHashStr(metric.name.c_str(), 0, shown);
+        names = std::max(names, Width(pen, model.metrics[metric].name));
+        values = std::max(values, Width(pen, model.metrics[metric].value));
+        lines = ImHashStr(model.metrics[metric].id.c_str(), 0, lines);
     }
-    if (shown != state.valuesFor)
+    for (const size_t metric : hidden)
+        others = std::max(others, Width(pen, model.metrics[metric].name));
+    if (lines != state.valuesFor)
         state.values = 0;
-    state.valuesFor = shown;
+    state.valuesFor = lines;
     state.values = values = std::max(std::ceil(values), state.values);
-    names = std::ceil(names + S(kGap));
+    names = shown.empty() ? 0 : std::ceil(names + S(kGap));
 
     // Where it was left, or where the mouse has it, and from there as far over as keeps all of it on the game.
-    const ImVec2 size(std::round(S(kPad) * 2 + names + values), std::round(S(kGrab) + S(kLine) * static_cast<float>(model.metrics.size()) + S(kPad)));
+    const float line = std::round(S(kLine));
+    const float listed = line * static_cast<float>(shown.size());
+    const float inside = editing ? std::max({ names + values, others, S(kLeast) }) : names + values;
+    const ImVec2 size(std::round(S(kGutter) + inside + S(kPad)), std::round(S(kGrab) + listed + line * static_cast<float>(hidden.size()) + S(kPad)));
     const float margin = std::round(kMargin * windowScale);
     const ImVec2 lowest(margin, margin);
     const ImVec2 highest(std::max(io.DisplaySize.x - size.x - margin, margin), std::max(io.DisplaySize.y - size.y - margin, margin));
     const ImVec2 wanted = state.moving ? io.MousePos - state.moveOffset : ImVec2(model.x, model.y) * io.DisplaySize;
     const ImVec2 min(std::round(std::clamp(wanted.x, lowest.x, highest.x)), std::round(std::clamp(wanted.y, lowest.y, highest.y)));
-
-    // With the menu open the view is a window, so the mouse finds it and the menu's own windows can lie over it.
-    std::optional<ImGuiStyle> style;
-    if (model.editing)
+    const ImVec2 max = min + size;
+    const ImVec2 origin(min.x + std::round(S(kGutter)), min.y + std::round(S(kGrab)));
+    const float inset = std::round((line - ImGui::GetFontSize()) / 2);
+    const auto write = [&](const Metric& metric, float top, bool on) {
+        const ImVec2 at(origin.x, origin.y + top + inset);
+        Write(pen, at, metric.name, kName, on ? 1.0f : kHidden);
+        if (on)
+            Write(pen, at + ImVec2(names, 0), metric.value, metric.caution ? kCaution : kValue);
+    };
+    if (!editing)
     {
-        // Its tips look as the menu's do.
-        style = ImGui::GetStyle();
-        kit::scale = windowScale;
-        spectrum::ApplyStyle(ImGui::GetStyle());
-        kit::scale = windowScale * static_cast<float>(state.size) / 100;
-        ImGui::SetNextWindowPos(min);
-        ImGui::SetNextWindowSize(size);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-        ImGui::Begin("##debug view", nullptr,
-                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove |
-                         ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
-        ImGui::PopStyleVar();
-        pen.draw = ImGui::GetWindowDrawList();
-        Edit(model, host, pen, min, min + size, lowest, highest, windowScale);
+        for (size_t i = 0; i < shown.size(); ++i)
+            write(model.metrics[shown[i]], line * static_cast<float>(i), true);
+        ImGui::PopFont();
+        kit::scale = saved;
+        return;
     }
 
-    const ImVec2 origin = min + ImVec2(S(kPad), S(kGrab));
-    const float inset = std::round((S(kLine) - ImGui::GetFontSize()) / 2);
-    for (size_t i = 0; i < model.metrics.size(); ++i)
+    // With the menu open the view is a window, so the mouse finds it and the menu's own windows can lie over it. Its
+    // tips look as the menu's do.
+    const ImGuiStyle style = ImGui::GetStyle();
+    kit::scale = windowScale;
+    spectrum::ApplyStyle(ImGui::GetStyle());
+    kit::scale = windowScale * static_cast<float>(state.size) / 100;
+    ImGui::SetNextWindowPos(min);
+    ImGui::SetNextWindowSize(size);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::Begin("##debug view", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
+    ImGui::PopStyleVar();
+    pen.draw = ImGui::GetWindowDrawList();
+    Edit(model, host, pen, min, max, lowest, highest, windowScale);
+
+    // While a line is dragged, the lines are in the order the drag has given them so far, and the dragged one changes
+    // places with the line next to it once it is halfway over it.
+    const auto id = [&](size_t metric) -> const std::string& { return model.metrics[metric].id; };
+    const auto place = [&](const std::string& held) {
+        return static_cast<size_t>(std::find_if(shown.begin(), shown.end(), [&](size_t metric) { return id(metric) == held; }) - shown.begin());
+    };
+    float dragged = 0;
+    if (state.dragging)
     {
-        const Metric& metric = model.metrics[i];
-        const ImVec2 at(std::round(origin.x), std::round(origin.y + S(kLine) * static_cast<float>(i)) + inset);
-        Write(pen, at, metric.name, kName);
-        Write(pen, at + ImVec2(names, 0), metric.value, metric.caution ? kCaution : kValue);
+        std::vector<size_t> ordered;
+        for (const std::string& kept : state.order)
+            if (const size_t at = place(kept); at < shown.size())
+                ordered.push_back(shown[at]);
+        // The lines changed under the drag, which ends it.
+        if (ordered.size() != shown.size() || place(state.held) == shown.size())
+            state.dragging = false;
+        else
+            shown = std::move(ordered);
     }
-    if (model.editing)
+    if (state.dragging)
     {
-        ImGui::End();
-        ImGui::GetStyle() = *style;
+        size_t at = place(state.held);
+        dragged = std::clamp(io.MousePos.y - state.heldOffset - origin.y, 0.0f, listed - line);
+        for (bool moved = true; moved;)
+        {
+            const float top = line * static_cast<float>(at);
+            moved = false;
+            if (at + 1 < shown.size() && dragged + line > top + line * 1.5f)
+            {
+                std::swap(shown[at], shown[at + 1]);
+                ++at;
+                moved = true;
+            }
+            else if (at > 0 && dragged < top - line / 2)
+            {
+                std::swap(shown[at], shown[at - 1]);
+                --at;
+                moved = true;
+            }
+        }
+        state.order.clear();
+        for (const size_t metric : shown)
+            state.order.push_back(id(metric));
     }
+
+    std::optional<std::string> changed;
+    const float dotX = std::round((min.x + origin.x) / 2);
+    for (size_t i = 0; i < shown.size(); ++i)
+    {
+        const Metric& metric = model.metrics[shown[i]];
+        const float top = line * static_cast<float>(i);
+        ImGui::PushID(metric.id.c_str());
+        ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + top));
+        ImGui::InvisibleButton("line", ImVec2(max.x - origin.x, line));
+        if (ImGui::IsItemActivated())
+        {
+            state.held = metric.id;
+            state.heldAt = io.MousePos.y;
+            state.heldOffset = io.MousePos.y - (origin.y + top);
+            state.dragging = false;
+        }
+        const bool held = ImGui::IsItemActive() && state.held == metric.id;
+        if (held || ImGui::IsItemHovered())
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+        // A press that does not move is no drag.
+        if (held && !state.dragging && std::abs(io.MousePos.y - state.heldAt) > S(4))
+        {
+            state.dragging = true;
+            state.order.clear();
+            for (const size_t other : shown)
+                state.order.push_back(id(other));
+        }
+        if (ImGui::IsItemDeactivated() && state.held == metric.id)
+        {
+            if (state.dragging)
+            {
+                // The lines that show take their new order, in the places the kept order has for lines that show.
+                std::vector<Entry> ordered = entries;
+                size_t next = 0;
+                for (Entry& entry : ordered)
+                    if (entry.shown)
+                        entry.metric = shown[next++];
+                changed = Lines(model, ordered);
+            }
+            state.held.clear();
+            state.dragging = false;
+        }
+        if (!state.dragging)
+            Hint("Drag to change the order", windowScale);
+        ImGui::SetCursorScreenPos(ImVec2(min.x, origin.y + top));
+        const bool hide = ImGui::InvisibleButton("on", ImVec2(origin.x - min.x, line));
+        const bool over = ImGui::IsItemHovered();
+        if (over)
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        Hint("Hide", windowScale);
+        if (hide)
+            changed = Toggled(model, entries, shown[i], false);
+        ImGui::PopID();
+        const float at = state.dragging && state.held == metric.id ? dragged : top;
+        Dot(pen, ImVec2(dotX, origin.y + at + line / 2), true, over);
+        write(metric, at, true);
+    }
+    for (size_t i = 0; i < hidden.size(); ++i)
+    {
+        const Metric& metric = model.metrics[hidden[i]];
+        const float top = listed + line * static_cast<float>(i);
+        ImGui::PushID(metric.id.c_str());
+        ImGui::SetCursorScreenPos(ImVec2(min.x, origin.y + top));
+        const bool show = ImGui::InvisibleButton("on", ImVec2(size.x, line));
+        const bool over = ImGui::IsItemHovered();
+        if (over)
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        Hint("Show", windowScale);
+        if (show)
+            changed = Toggled(model, entries, hidden[i], true);
+        ImGui::PopID();
+        Dot(pen, ImVec2(dotX, origin.y + top + line / 2), false, over);
+        write(metric, top, false);
+    }
+    ImGui::End();
+    ImGui::GetStyle() = style;
     ImGui::PopFont();
     kit::scale = saved;
+    if (changed && *changed != Lines(model, entries))
+        host.SetLines(*changed);
 }
 } // namespace debug_view

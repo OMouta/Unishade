@@ -56,6 +56,8 @@ The button with the pulse line shows or hides the [debug info](/docs/games/#perf
 
 While the menu is open, drag the bar along its top to move it, and its corner to make the text bigger or smaller.
 
+Each line has a dot that hides it, and dragging a line changes the order. The hidden lines are listed under the others while the menu is open. Click one to show it again.
+
 ## Look
 
 The sliders button opens the menu's settings, where **Menu** sets the menu's opacity, a light or dark theme and smaller tiles.

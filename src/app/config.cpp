@@ -391,6 +391,7 @@ Settings LoadSettings()
     // The view keeps a size it is given between its smallest and largest.
     if (ini.Get("HOST", "DebugInfoSize", value))
         settings.debugInfoSize = std::atoi(value.c_str());
+    ini.Get("HOST", "DebugInfoLines", settings.debugInfoLines);
     if (ini.Get("HOST", "MenuButtons", value))
         settings.menuButtons = value == "1" ? 1 : value == "2" ? 2 : 0;
     if (ini.Get("HOST", "MenuOpacity", value))
@@ -447,6 +448,7 @@ bool SaveSettings(const Settings& settings)
     std::snprintf(debugPlace, sizeof(debugPlace), "%.3f", settings.debugInfoY);
     ini.Set("HOST", "DebugInfoY", debugPlace);
     ini.Set("HOST", "DebugInfoSize", std::to_string(settings.debugInfoSize));
+    ini.Set("HOST", "DebugInfoLines", settings.debugInfoLines);
 #ifdef __APPLE__
     ini.Set("HOST", "SkipTitleBar", settings.skipTitleBar ? "1" : "0");
 #endif
