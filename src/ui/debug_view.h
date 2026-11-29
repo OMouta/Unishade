@@ -1,8 +1,8 @@
 #pragma once
 
-// The debug view, which Show debug info draws over the game: plain lines of text, each a name and its value, with
-// nothing behind them, so they take little of the game's picture. While the menu is open it can be moved and made
-// bigger or smaller, its lines hidden and put in another order, its numbers copied and the frames shown lately saved
+// The debug view, which Show debug info draws over the game: plain lines of text, each a name and its value, on a
+// faint dark backing the game shows through, so they take little of its picture. While the menu is open it can be moved
+// and made bigger or smaller, its lines hidden and put in another order, its numbers copied and the frames shown lately saved
 // to a file. A host fills in a Model and carries out what the user does through Host, as for the launcher. Text is
 // UTF-8.
 
@@ -19,7 +19,7 @@ struct Row
     std::string value;
 };
 
-// A graph in place of a value, two lines high: bars side by side, the newest at the right, with nothing behind them.
+// A graph in place of a value, two lines high: bars side by side, the newest at the right.
 struct Graph
 {
     struct Bar

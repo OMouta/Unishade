@@ -27,7 +27,7 @@ constexpr float kGap = 12;    // between the names and the values
 constexpr float kMargin = 8;  // from the sides of the game
 constexpr float kGrab = 12;   // over the lines, where the bar that moves the view goes
 constexpr float kGutter = 16; // before the lines, where each line's dot goes
-constexpr float kPad = 8;     // around the lines otherwise
+constexpr float kPad = 12;    // around the lines otherwise
 constexpr float kCorner = 14; // the corner that sizes the view
 constexpr float kWords = 4;   // between the lines and the words under them, which are pressed
 // How much of a hidden line shows while the menu is open.
@@ -39,11 +39,17 @@ constexpr char kSave[] = "Save CSV";
 constexpr float kWordGap = 14; // between the two
 
 // The lines have to read over any picture, so they are light with a dark line around them, whatever the menu's theme.
-constexpr ImU32 kName = IM_COL32(204, 206, 218, 255);
+// The names are greyer than the values, so a look down the view finds the numbers.
+constexpr ImU32 kName = IM_COL32(166, 172, 194, 255);
 constexpr ImU32 kValue = IM_COL32_WHITE;
 constexpr ImU32 kCaution = Color(theme::kWarning);
 constexpr ImU32 kBad = Color(theme::kError);
 constexpr ImU32 kOutline = IM_COL32_BLACK;
+// What is behind the lines: dark enough to set the view apart from the game and faint enough to see the game through.
+// Every other metric has a lighter band across it, which tells a line from the next and keeps a metric's rows together.
+constexpr ImU32 kBacking = IM_COL32(0, 0, 0, 115);
+constexpr ImU32 kBand = IM_COL32(255, 255, 255, 20);
+constexpr float kRounding = 5;
 
 // What the view keeps between frames.
 struct State
@@ -156,8 +162,8 @@ void Edit(const Model& model, Host& host, const Pen& pen, ImVec2 min, ImVec2 max
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* draw = pen.draw;
     const float thin = pen.outline, thick = pen.outline * 3;
-    draw->AddRect(min + ImVec2(0.5f, 0.5f), max - ImVec2(0.5f, 0.5f), spectrum::Alpha(kOutline, 0.4f), S(5), 0, thick);
-    draw->AddRect(min + ImVec2(0.5f, 0.5f), max - ImVec2(0.5f, 0.5f), spectrum::Alpha(kValue, 0.5f), S(5), 0, thin);
+    draw->AddRect(min + ImVec2(0.5f, 0.5f), max - ImVec2(0.5f, 0.5f), spectrum::Alpha(kOutline, 0.4f), S(kRounding), 0, thick);
+    draw->AddRect(min + ImVec2(0.5f, 0.5f), max - ImVec2(0.5f, 0.5f), spectrum::Alpha(kValue, 0.5f), S(kRounding), 0, thin);
 
     ImGui::SetCursorScreenPos(min);
     ImGui::InvisibleButton("move", ImVec2(max.x - min.x, S(kGrab)));
@@ -278,7 +284,7 @@ float BarWidth(const Graph& graph)
 }
 
 // A graph from min, this high. The bars stand side by side with one dark line around all of them, which is how they
-// read over any picture with nothing behind them.
+// read over any picture through the faint backing.
 void Plot(const Pen& pen, const Graph& graph, ImVec2 min, float height)
 {
     const float bar = BarWidth(graph), base = min.y + height, right = min.x + bar * static_cast<float>(graph.room);
@@ -422,6 +428,17 @@ void Draw(const Model& model, Host& host, float windowScale)
     const ImVec2 max = min + size;
     const ImVec2 origin(min.x + std::round(S(kGutter)), min.y + std::round(S(kGrab)));
     const float inset = std::round((line - ImGui::GetFontSize()) / 2);
+    // The backing, with a band across every other metric that shows, each in its place from the top.
+    const auto back = [&](const std::vector<size_t>& metrics) {
+        pen.draw->AddRectFilled(min, max, kBacking, S(kRounding));
+        float top = origin.y;
+        for (size_t i = 0; i < metrics.size(); ++i)
+        {
+            if (i % 2)
+                pen.draw->AddRectFilled(ImVec2(min.x, top), ImVec2(max.x, top + height(metrics[i])), kBand);
+            top += height(metrics[i]);
+        }
+    };
     // A metric's line, its graph or its rows, from top down.
     const auto write = [&](const Metric& metric, float top) {
         const ImVec2 at(origin.x, origin.y + top + inset);
@@ -443,6 +460,7 @@ void Draw(const Model& model, Host& host, float windowScale)
     };
     if (!editing)
     {
+        back(shown);
         float top = 0;
         for (const size_t metric : shown)
         {
@@ -468,7 +486,6 @@ void Draw(const Model& model, Host& host, float windowScale)
                      ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
     ImGui::PopStyleVar();
     pen.draw = ImGui::GetWindowDrawList();
-    Edit(model, host, pen, min, max, lowest, highest, windowScale);
 
     // While a line is dragged, the lines are in the order the drag has given them so far, and the dragged one changes
     // places with the line next to it once its edge is halfway over that one.
@@ -517,6 +534,10 @@ void Draw(const Model& model, Host& host, float windowScale)
         for (const size_t metric : shown)
             state.order.push_back(id(metric));
     }
+
+    // The bands keep their places while a line is dragged over them.
+    back(shown);
+    Edit(model, host, pen, min, max, lowest, highest, windowScale);
 
     std::optional<std::string> changed;
     const float dotX = std::round((min.x + origin.x) / 2);
