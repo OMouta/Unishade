@@ -2021,22 +2021,14 @@ void SizeCorner(Frame& f, ImVec2 min, ImVec2 max)
         state->sizing = false;
         f.host.SetMenuSize(state->size);
     }
-    // An L that rounds with the tray's corner.
+    // An arc around the middle of the tray's rounded corner, so it keeps one distance from the edge, over as much of
+    // the corner as the box covers.
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    const float radius = S(22);
+    const float corner = S(kRounding), radius = corner - inset;
+    const float half = std::acos((radius - box) / radius) - IM_PI / 4;
+    const float middle = mirrored ? IM_PI * 0.75f : IM_PI * 0.25f;
     const ImU32 color = hovered || held ? kInk : kFaint;
-    if (mirrored)
-    {
-        draw->PathLineTo(at);
-        draw->PathArcTo(ImVec2(at.x + radius, at.y + box - radius), radius, IM_PI, IM_PI / 2, 12);
-        draw->PathLineTo(at + ImVec2(box, box));
-    }
-    else
-    {
-        draw->PathLineTo(ImVec2(at.x + box, at.y));
-        draw->PathArcTo(ImVec2(at.x + box - radius, at.y + box - radius), radius, 0, IM_PI / 2, 12);
-        draw->PathLineTo(ImVec2(at.x, at.y + box));
-    }
+    draw->PathArcTo(ImVec2(mirrored ? min.x + corner : max.x - corner, max.y - corner), radius, middle - half, middle + half, 12);
     draw->PathStroke(color, S(3.2f));
     Tip("Drag to make everything bigger or smaller");
 }
