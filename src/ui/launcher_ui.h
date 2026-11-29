@@ -228,6 +228,15 @@ struct Shortcut
     bool required = false;
 };
 
+// The side of the menu over the game that its buttons are on: the top while the menu is in the top half of the game and
+// the bottom otherwise, or one of them wherever the menu is. The rest of the menu opens away from them.
+enum class MenuButtons
+{
+    Auto,
+    Top,
+    Bottom,
+};
+
 struct Settings
 {
     std::optional<bool> startWithWindows;
@@ -236,10 +245,10 @@ struct Settings
     bool canShrinkMenu = false;
     bool canGrowMenu = false;
     // Where the menu over the game was left: across the game's window from 0 to 1, where exactly 0 and 1 are docked at
-    // its left and right sides, and down it to the middle of the menu's buttons. In the top half the menu opens
-    // downward. Below 0 until the menu is moved.
+    // its left and right sides, and down it to the middle of the menu's buttons. Below 0 until the menu is moved.
     float menuX = -1;
     float menuY = -1;
+    MenuButtons menuButtons = MenuButtons::Auto;
     // How solid the tray is, from 0.2 to 1, and whether its tiles are small.
     float menuOpacity = 1;
     bool smallTiles = false;
@@ -473,6 +482,7 @@ public:
     // as Settings::menuX and menuY say.
     virtual void SetMenuSize(int percent) = 0;
     virtual void PlaceMenu(float x, float y) = 0;
+    virtual void SetMenuButtons(MenuButtons side) = 0;
     // As Settings::menuOpacity, once its bar is let go.
     virtual void SetMenuOpacity(float opacity) = 0;
     // The next keys pressed become the shortcut. -1 stops waiting for them.

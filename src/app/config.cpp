@@ -378,6 +378,8 @@ Settings LoadSettings()
             settings.menuY = menuY;
         }
     }
+    if (ini.Get("HOST", "MenuButtons", value))
+        settings.menuButtons = value == "1" ? 1 : value == "2" ? 2 : 0;
     if (ini.Get("HOST", "MenuOpacity", value))
         settings.menuOpacity = std::clamp(std::round(std::strtof(value.c_str(), nullptr) * 100) / 100, 0.2f, 1.0f);
     settings.smallTiles = ini.Get("HOST", "SmallTiles", value) && value == "1";
@@ -415,6 +417,7 @@ bool SaveSettings(const Settings& settings)
         std::snprintf(place, sizeof(place), "%.3f", settings.menuY);
         ini.Set("HOST", "MenuY", place);
     }
+    ini.Set("HOST", "MenuButtons", std::to_string(settings.menuButtons));
     char opacity[16];
     std::snprintf(opacity, sizeof(opacity), "%.2f", settings.menuOpacity);
     ini.Set("HOST", "MenuOpacity", opacity);

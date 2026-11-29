@@ -1741,6 +1741,12 @@ public:
         SaveSettings(app.settings);
     }
 
+    void SetMenuButtons(launcher::MenuButtons side) override
+    {
+        app.settings.menuButtons = static_cast<int>(side);
+        SaveSettings(app.settings);
+    }
+
     void SetMenuOpacity(float opacity) override
     {
         app.settings.menuOpacity = std::clamp(opacity, 0.2f, 1.0f);
@@ -2512,6 +2518,7 @@ launcher::Model DescribeLauncher(App& app)
     model.settings.canGrowMenu = app.settings.menuScale < kLargestMenuScale - 0.01f;
     model.settings.menuX = app.settings.menuX;
     model.settings.menuY = app.settings.menuY;
+    model.settings.menuButtons = static_cast<launcher::MenuButtons>(app.settings.menuButtons);
     model.settings.menuOpacity = app.settings.menuOpacity;
     model.settings.smallTiles = app.settings.smallTiles;
     model.settings.shotEffects = app.settings.shotEffects;

@@ -1799,6 +1799,10 @@ float MoreSheet(Frame& f, ImVec2 min, float width, float space)
                                      f.host.SetSwitch(Switch::SmallTiles, choice == 1);
                                  },
                                  {}, grid));
+        if (!page)
+            fields.push_back(Choices("buttons", "Buttons", { "Auto", "Top", "Bottom" }, static_cast<int>(settings.menuButtons),
+                                     [&f](int choice) { f.host.SetMenuButtons(static_cast<MenuButtons>(choice)); },
+                                     "Auto puts them at the top while the menu is in the top part of the game.", grid));
         if (settings.debugInfo)
             fields.push_back(debugInfo());
         if (settings.uiMaskShown)
@@ -1946,8 +1950,16 @@ void DrawSheet(Frame& f, ImVec2 min, float height, float room)
 
 // Tiles
 
+// Where the top of a tray this high goes when it is wanted at top: moved over as far as keeps all of it on the game. A
+// tray too high for the game keeps its buttons on it.
+float OnGame(float top, float height, bool down)
+{
+    const float highest = S(8), lowest = ImGui::GetIO().DisplaySize.y - S(8) - height;
+    return down ? std::max(std::min(top, lowest), highest) : std::min(std::max(top, highest), lowest);
+}
+
 // Moving the tray by its grab handle or the space between its buttons, over the whole game. Let go near a side, it
-// docks there; in the top part of the game, it opens downward.
+// docks there; in the top part of the game, it opens downward, unless Settings keeps its buttons on one side.
 void MoveWith(Frame& f)
 {
     const ImGuiIO& io = ImGui::GetIO();
@@ -1963,14 +1975,18 @@ void MoveWith(Frame& f)
     state->moving = false;
     const ImVec2 display = io.DisplaySize;
     const bool left = io.MousePos.x < S(kDock), right = io.MousePos.x > display.x - S(kDock);
-    const bool down = io.MousePos.y < display.y * 0.42f;
+    const MenuButtons buttons = f.model.settings.menuButtons;
+    const bool down = buttons == MenuButtons::Auto ? io.MousePos.y < display.y * 0.42f : buttons == MenuButtons::Top;
     const float width = left || right ? S(kSideWidth) : std::min(display.x * 0.94f, S(kWidth));
     const float x = left ? 0.0f : right ? 1.0f : std::clamp((f.trayMin.x + f.trayWidth / 2) / display.x, 0.01f, 0.99f);
     // The tray stays on the game, and the middle of its buttons is what is kept.
     const float top = std::clamp(f.trayMin.y, S(kMargin), std::max(S(kMargin), display.y - f.trayHeight - S(kMargin)));
     const float middle = down ? top + S(kPad) + f.rows / 2 : top + f.trayHeight - S(kPad) - f.rows / 2;
-    float y = middle / display.y;
-    y = down ? std::min(y, 0.49f) : std::clamp(y, 0.5f, 1.0f);
+    float y = std::clamp(middle / display.y, 0.0f, 1.0f);
+    // Where the buttons follow the tray, the half of the game it is kept in says which way it opens. Buttons kept on
+    // one side leave it where it was let go.
+    if (buttons == MenuButtons::Auto)
+        y = down ? std::min(y, 0.49f) : std::max(y, 0.5f);
     state->x = state->seenX = x;
     state->y = state->seenY = y;
     f.host.PlaceMenu(x, y);
@@ -1978,7 +1994,7 @@ void MoveWith(Frame& f)
     const float cx = x == 0 ? S(kMargin) + width / 2 : x == 1 ? display.x - S(kMargin) - width / 2 : x * display.x;
     const float cy = y * display.y;
     const ImVec2 placed(std::clamp(cx - width / 2, 0.0f, std::max(0.0f, display.x - width)),
-                        down ? cy - S(kPad) - f.rows / 2 : cy + f.rows / 2 + S(kPad) - f.trayHeight);
+                        OnGame(down ? cy - S(kPad) - f.rows / 2 : cy + f.rows / 2 + S(kPad) - f.trayHeight, f.trayHeight, down));
     Snap(Key("drop"), (f.trayMin - placed) / kit::scale);
 }
 
@@ -2760,16 +2776,25 @@ void UndoPill(Frame& f, ImVec2 min, ImVec2 max)
 
 // The tray
 
+// The middle of the tray's buttons down the game, for where the tray was left. Before it was moved, they are at the
+// bottom.
+float ButtonsMiddle(const Frame& f)
+{
+    const float height = ImGui::GetIO().DisplaySize.y;
+    return state->y < 0 ? height - S(kEdge) - S(kPad) - f.rows / 2 : state->y * height;
+}
+
 // Where the tray goes for where it was left: x across the game, with 0 and 1 docked at its sides, and y down it to the
-// middle of the buttons. Below 0, it starts at the bottom in the middle.
+// middle of the buttons. Below 0, it starts at the bottom in the middle. A tray too high for the room on the side it
+// opens toward moves over to stay on the game.
 ImVec2 TrayMin(const Frame& f, float height)
 {
     const ImVec2 display = ImGui::GetIO().DisplaySize;
-    const float x = state->x, y = state->y;
+    const float x = state->x;
     const float cx = x < 0 ? display.x / 2 : x == 0 ? S(kMargin) + f.trayWidth / 2 : x == 1 ? display.x - S(kMargin) - f.trayWidth / 2 : x * display.x;
-    const float cy = y < 0 ? display.y - S(kEdge) - S(kPad) - f.rows / 2 : y * display.y;
+    const float cy = ButtonsMiddle(f);
     return ImVec2(std::clamp(cx - f.trayWidth / 2, 0.0f, std::max(0.0f, display.x - f.trayWidth)),
-                  f.down ? cy - S(kPad) - f.rows / 2 : cy + f.rows / 2 + S(kPad) - height);
+                  OnGame(f.down ? cy - S(kPad) - f.rows / 2 : cy + f.rows / 2 + S(kPad) - height, height, f.down));
 }
 
 // Draws the tray, over the game or at the place in a page. Returns its height.
@@ -2781,7 +2806,8 @@ float Tray(Frame& f, std::optional<ImVec2> place, float pageWidth, bool& compari
     Follow(f);
 
     f.side = !page && (state->x == 0 || state->x == 1);
-    f.down = !page && state->y >= 0 && state->y < 0.5f;
+    const MenuButtons buttons = f.model.settings.menuButtons;
+    f.down = !page && (buttons == MenuButtons::Auto ? state->y >= 0 && state->y < 0.5f : buttons == MenuButtons::Top);
     f.trayWidth = page ? pageWidth : f.side ? S(kSideWidth) : std::min(display.x * 0.94f, S(kWidth));
     f.width = std::max(f.trayWidth - S(kPad) * 2, S(100));
 
@@ -2976,8 +3002,16 @@ float Tray(Frame& f, std::optional<ImVec2> place, float pageWidth, bool& compari
         Transform(draw, start, at, 1, 0, ImVec2(0, 0), std::clamp(hint / hintFull, 0.0f, 1.0f));
         draw->PopClipRect();
     }
-    // The room the sheet has before it would leave the game.
-    const float room = place ? display.y * 0.6f : f.down ? display.y - S(8) - S(kGrab) - sheetTop : hintTop - S(kGrab) - S(8);
+    // The room the sheet has before the tray would leave the game, from where the buttons are kept. Buttons kept past
+    // the middle of the game on the side the tray opens toward leave little, so the sheet has the room it would have
+    // from the middle, and the tray moves over for it.
+    float room = display.y * 0.6f;
+    if (!place)
+    {
+        const float middle = ButtonsMiddle(f), half = display.y / 2, edge = S(kPad) + f.rows / 2;
+        const float reach = f.down ? display.y - std::min(middle, half) + edge : std::max(middle, half) + edge;
+        room = reach - S(8) - (f.trayHeight - S(sheet));
+    }
     if (state->drawn != Sheet::None)
         DrawSheet(f, ImVec2(min.x + S(kPad), sheetTop), std::max(S(sheet), 1.0f), room);
 

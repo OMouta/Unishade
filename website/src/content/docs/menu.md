@@ -54,6 +54,8 @@ The camera button opens the screenshot's settings. **Take screenshot** saves one
 
 The sliders button opens the menu's settings, where **Menu** sets the menu's opacity, a light or dark theme and smaller tiles.
 
+The buttons are at the menu's bottom, or at its top while the menu is in the top part of the game. **Buttons** keeps them at the **Top** or the **Bottom** wherever you move the menu.
+
 ![The Menu tab](./images/menu-settings.png)
 
 ## Shortcuts

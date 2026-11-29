@@ -71,6 +71,8 @@ struct Settings
     // Where the menu was moved over the game, as launcher::Settings::menuX and menuY, or -1 before it was.
     float menuX = -1;
     float menuY = -1;
+    // As launcher::Settings::menuButtons: 0 for the side that follows where the menu is, 1 for the top, 2 for the bottom.
+    int menuButtons = 0;
     // As launcher::Settings::menuOpacity and smallTiles.
     float menuOpacity = 0.6f;
     bool smallTiles = false;

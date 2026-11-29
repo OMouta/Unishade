@@ -3,6 +3,7 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -108,6 +109,7 @@ public:
     void StepMenuSize(int) override {}
     void SetMenuSize(int) override {}
     void PlaceMenu(float, float) override {}
+    void SetMenuButtons(launcher::MenuButtons) override {}
     void SetMenuOpacity(float) override {}
     void RecordShortcut(int) override {}
     void ClearShortcut(size_t) override {}
@@ -449,6 +451,40 @@ bool PanelTests(Host& host)
     ok &= Check(Count("game") == 0 && host.calls.empty(), "Escape closes them and leaves the menu open");
     return ok;
 }
+// The tray's buttons are on the side Settings keeps them on wherever the menu was left, and the tray stays on the game.
+bool ButtonsTests(Host& host)
+{
+    bool ok = true;
+    launcher::Model model = EffectsModel();
+    const float height = ImGui::GetIO().DisplaySize.y;
+    std::optional<ImVec2> power, tile;
+    // Opens the menu where it was left this far down the game.
+    const auto open = [&](launcher::MenuButtons buttons, float y) {
+        model.settings.menuButtons = buttons;
+        model.settings.menuX = 0.5f;
+        model.settings.menuY = y;
+        launcher::Reset(launcher::Place::Game);
+        Settle(host, model, launcher::Place::Game);
+        power = Find("power");
+        tile = Find("effect");
+        return power && tile;
+    };
+    ok &= Check(open(launcher::MenuButtons::Auto, 0.2f) && power->y < tile->y, "in the top half of the game the buttons are over the tiles");
+    ok &= Check(open(launcher::MenuButtons::Auto, 0.8f) && power->y > tile->y, "and in the bottom half under them");
+    ok &= Check(open(launcher::MenuButtons::Top, 0.5f) && power->y < tile->y, "buttons kept at the top are over the tiles in the bottom half too");
+    ok &= Check(open(launcher::MenuButtons::Bottom, 0.4f) && power->y > tile->y, "and ones kept at the bottom under them in the top half");
+    ok &= Check(power && std::abs(power->y - height * 0.4f) < 1, "they stay where the menu was left");
+    ok &= Check(open(launcher::MenuButtons::Top, 0.98f) && power->y < tile->y && tile->y < height, "a tray without room under its buttons stays on the game");
+    ok &= Check(open(launcher::MenuButtons::Bottom, 0.02f) && power->y > tile->y && tile->y > 0, "as does one without room over them");
+    // A sheet has room to open there, and the tray moves over for it.
+    ok &= Check(Click(host, model, "more", 0, launcher::Place::Game), "the tray has More there");
+    Settle(host, model, launcher::Place::Game);
+    const std::optional<ImVec2> games = Find("Games");
+    power = Find("power");
+    ok &= Check(games && power && games->y > 0 && games->y < power->y && power->y < height, "and a sheet opens on the game");
+    launcher::Reset(launcher::Place::Game);
+    return ok;
+}
 // The first time Unishade starts, the window offers the games found installed.
 bool FoundTests(Host& host)
 {
@@ -762,6 +798,10 @@ int main()
     {
         Host host;
         ok &= PanelTests(host);
+    }
+    {
+        Host host;
+        ok &= ButtonsTests(host);
     }
     {
         Host host;
