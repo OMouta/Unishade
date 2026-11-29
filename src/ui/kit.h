@@ -206,6 +206,7 @@ enum class Icon
     Power,
     Sliders,
     Dots,
+    Pulse,
 };
 // The design's icons, drawn in a size wide box around center and turned by angle.
 void DrawIcon(ImDrawList* draw, Icon icon, ImVec2 center, float size, ImU32 color, float angle = 0);

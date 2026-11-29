@@ -93,7 +93,11 @@ public:
     const launcher::EffectSettings* DescribeSettings(size_t) override { return &settings; }
     launcher::EffectSettings settings;
 
-    void SetSwitch(launcher::Switch, bool) override {}
+    void SetSwitch(launcher::Switch which, bool on) override
+    {
+        if (which == launcher::Switch::DebugInfo)
+            calls.push_back(on ? "debug info on" : "debug info off");
+    }
     void PressCard(size_t, size_t) override {}
     void OpenLink(size_t) override {}
     void OpenUrl(std::string_view) override {}
@@ -485,6 +489,26 @@ bool ButtonsTests(Host& host)
     launcher::Reset(launcher::Place::Game);
     return ok;
 }
+// Over the game the tray has a button that shows and hides the debug info, which the game's page has no use for.
+bool DebugInfoTests(Host& host)
+{
+    bool ok = true;
+    launcher::Model model = EffectsModel();
+    model.settings.debugInfo = false;
+    launcher::Reset(launcher::Place::Game);
+    Settle(host, model, launcher::Place::Game);
+    host.calls.clear();
+    ok &= Check(Click(host, model, "debug info", 0, launcher::Place::Game), "the tray over the game has a debug info button");
+    model.settings.debugInfo = true;
+    Settle(host, model, launcher::Place::Game);
+    ok &= Check(Click(host, model, "debug info", 0, launcher::Place::Game), "which stays while the debug info shows");
+    ok &= Check(host.calls == std::vector<std::string>{ "debug info on", "debug info off" }, "it shows the debug info, then hides it");
+    launcher::Reset(launcher::Place::Game);
+    launcher::Reset(launcher::Place::Window);
+    Settle(host, model);
+    ok &= Check(Find("more") && !Find("debug info"), "the tray on the game's page has none");
+    return ok;
+}
 // The first time Unishade starts, the window offers the games found installed.
 bool FoundTests(Host& host)
 {
@@ -802,6 +826,10 @@ int main()
     {
         Host host;
         ok &= ButtonsTests(host);
+    }
+    {
+        Host host;
+        ok &= DebugInfoTests(host);
     }
     {
         Host host;

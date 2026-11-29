@@ -50,6 +50,10 @@ The camera button opens the screenshot's settings. **Take screenshot** saves one
 
 **With effects** and **Without effects** pick what it shows. With both on, it holds the same moment twice, and **Both** puts the two side by side in one picture or in a picture each.
 
+## Debug info
+
+The button with the pulse line shows or hides the [debug info](/docs/games/#performance) at the top of the game.
+
 ## Look
 
 The sliders button opens the menu's settings, where **Menu** sets the menu's opacity, a light or dark theme and smaller tiles.

@@ -2488,6 +2488,7 @@ enum class Control
     Discard,
     Compare,
     Camera,
+    Debug,
     More,
     Close,
     Power,
@@ -2590,6 +2591,8 @@ std::vector<Placed> LayOutControls(const Frame& f)
         right.push_back({ Control::Compare, PillWidth("Hold to compare", PillStyle::Well) });
         right.push_back({ Control::Camera, S(kRoundSize) });
     }
+    if (!page && f.model.settings.debugInfo)
+        right.push_back({ Control::Debug, S(kRoundSize) });
     right.push_back({ Control::More, S(kRoundSize) });
     if (!page)
         right.push_back({ Control::Close, CloseWidth(f.model.menuKey) });
@@ -2709,6 +2712,13 @@ bool Controls(Frame& f, ImVec2 origin, const std::vector<Placed>& placed)
             if (RoundButton("screenshot", at, Icon::Camera, "Screenshot", state->sheet == Sheet::Shot))
                 Toggle(Sheet::Shot);
             break;
+        case Control::Debug:
+        {
+            const bool shown = *f.model.settings.debugInfo;
+            if (RoundButton("debug info", at, Icon::Pulse, shown ? "Hide debug info" : "Show debug info", shown))
+                f.host.SetSwitch(Switch::DebugInfo, !shown);
+            break;
+        }
         case Control::More:
             if (RoundButton("more", at, Icon::Sliders, "Performance and settings", state->sheet == Sheet::More, kRoundSize, IM_PI / 3))
                 Toggle(Sheet::More);

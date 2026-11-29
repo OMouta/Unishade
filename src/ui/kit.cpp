@@ -756,6 +756,7 @@ void DrawIcon(ImDrawList* draw, Icon icon, ImVec2 center, float size, ImU32 colo
         for (const float x : { 6.0f, 12.0f, 18.0f })
             draw->AddCircleFilled(at(x, 12), 1.6f * unit, color);
         break;
+    case Icon::Pulse: polyline({ ImVec2(4, 12), ImVec2(8, 12), ImVec2(10.5f, 6.5f), ImVec2(13.5f, 17.5f), ImVec2(16, 12), ImVec2(20, 12) }, false); break;
     }
 }
 
