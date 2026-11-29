@@ -380,6 +380,7 @@ constexpr const char* kShortcutDescriptions[] = {
     "Saves the same moment with and without effects.",
     "Switches to the next preset in the game's list.",
     "Switches to the preset before it.",
+    "Frame rates and frame times, at the top of the game.",
 };
 static_assert(std::size(kShortcutDescriptions) == std::size(kShortcuts));
 

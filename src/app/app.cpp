@@ -971,6 +971,14 @@ void App::OnHotkey(int id, bool pressed)
         if (pressed)
             StepPreset(id == kNextPresetHotkey ? 1 : -1);
         break;
+    case kDebugInfoHotkey:
+        if (pressed)
+        {
+            settings.debugInfo = !settings.debugInfo;
+            SaveSettings(settings);
+            ShowToast(settings.debugInfo ? "Debug info on" : "Debug info off");
+        }
+        break;
     }
 }
 

@@ -33,6 +33,7 @@ struct InputHotkeys
     Hotkey beforeAfter;
     Hotkey nextPreset;
     Hotkey previousPreset;
+    Hotkey debugInfo;
 };
 
 enum HotkeyId
@@ -44,6 +45,7 @@ enum HotkeyId
     kBeforeAfterHotkey,
     kNextPresetHotkey,
     kPreviousPresetHotkey,
+    kDebugInfoHotkey,
 };
 
 struct Shortcut
@@ -51,7 +53,7 @@ struct Shortcut
     Hotkey InputHotkeys::*member;
     int id;
     const char* name; // the entry in Unishade.ini, the same as RobloxShadeHost.ini on Windows
-    const char* fallback;
+    const char* fallback; // empty for a shortcut that starts without keys
     // Held for as long as the host runs. The others only while the game or the menu is in front, so other
     // programs keep the keys.
     bool always;
@@ -68,6 +70,7 @@ inline constexpr Shortcut kShortcuts[] = {
     { &InputHotkeys::beforeAfter, kBeforeAfterHotkey, "BeforeAfterKey", "Cmd+Shift+B", false, "Before and after screenshot" },
     { &InputHotkeys::nextPreset, kNextPresetHotkey, "NextPresetKey", "Cmd+Shift+Right", false, "Next preset" },
     { &InputHotkeys::previousPreset, kPreviousPresetHotkey, "PreviousPresetKey", "Cmd+Shift+Left", false, "Previous preset" },
+    { &InputHotkeys::debugInfo, kDebugInfoHotkey, "DebugInfoKey", "", false, "Show or hide debug info" },
 };
 #else
 inline constexpr Shortcut kShortcuts[] = {
@@ -78,6 +81,7 @@ inline constexpr Shortcut kShortcuts[] = {
     { &InputHotkeys::beforeAfter, kBeforeAfterHotkey, "BeforeAfterKey", "Ctrl+F10", false, "Before and after screenshot" },
     { &InputHotkeys::nextPreset, kNextPresetHotkey, "NextPresetKey", "Ctrl+PageDown", false, "Next preset" },
     { &InputHotkeys::previousPreset, kPreviousPresetHotkey, "PreviousPresetKey", "Ctrl+PageUp", false, "Previous preset" },
+    { &InputHotkeys::debugInfo, kDebugInfoHotkey, "DebugInfoKey", "", false, "Show or hide debug info" },
 };
 #endif
 

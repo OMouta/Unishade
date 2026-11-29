@@ -335,7 +335,8 @@ Settings LoadSettings()
             hotkey = {};
         else if (!ParseHotkey(value, hotkey))
         {
-            Report(LogLevel::Warning, "%s=%s in Unishade.ini is not a valid shortcut, so %s is used.", shortcut.name, value.c_str(), shortcut.fallback);
+            const std::string instead = *shortcut.fallback ? std::string(shortcut.fallback) + " is used" : "it is left without keys";
+            Report(LogLevel::Warning, "%s=%s in Unishade.ini is not a valid shortcut, so %s.", shortcut.name, value.c_str(), instead.c_str());
             ParseHotkey(shortcut.fallback, hotkey);
         }
     }

@@ -80,9 +80,12 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
     for (const Shortcut& shortcut : kShortcuts)
     {
         Hotkey parsed, again;
-        ok &= Check(ParseHotkey(shortcut.fallback, parsed) && ParseHotkey(FormatHotkey(parsed), again) && again == parsed,
+        // A shortcut that starts without keys has nothing to read.
+        ok &= Check(!*shortcut.fallback || (ParseHotkey(shortcut.fallback, parsed) && ParseHotkey(FormatHotkey(parsed), again) && again == parsed),
                     "every default shortcut survives writing and reading");
+        ok &= Check(*shortcut.fallback || shortcut.member != &InputHotkeys::input, "the menu's shortcut starts with keys, since it cannot be left without");
     }
+    ok &= Check(FormatHotkey(Hotkey{}).empty(), "a shortcut without keys is written as nothing");
 
     // Number pad keys have the same names as on Windows.
     ok &= Check(ParseHotkey("Numpad0", hotkey) && hotkey.modifiers == 0 && hotkey.key == ImGuiKey_Keypad0, "reads Numpad0");

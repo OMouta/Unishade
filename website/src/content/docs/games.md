@@ -39,7 +39,7 @@ The sliders button next to the power button opens the menu's **Game** tab.
 
 These are for the game whose page is open. **Settings > Performance** sets them for every game without its own.
 
-**Show debug info** puts the frame rates at the top of the game: how many frames the game draws, how many Unishade shows, and how long it works on each.
+**Show debug info** puts the frame rates at the top of the game: how many frames the game draws, how many Unishade shows, and how long it works on each. To show or hide it from the game, give its [shortcut](/docs/menu/#shortcuts) keys.
 
 ## Use a window just once
 

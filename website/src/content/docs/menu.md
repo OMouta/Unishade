@@ -69,6 +69,7 @@ The buttons are at the menu's bottom, or at its top while the menu is in the top
 | Saves a before and after screenshot | Ctrl+F10 | Cmd+Shift+B |
 | Next preset | Ctrl+PageDown | Cmd+Shift+Right |
 | Previous preset | Ctrl+PageUp | Cmd+Shift+Left |
+| Shows or hides [debug info](/docs/games/#performance) | Not set | Not set |
 
 To change one, open **Settings > Shortcuts**, click it and press the keys you want. The **×** leaves it without keys.
 
