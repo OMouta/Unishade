@@ -174,6 +174,28 @@ void ShowTrayIcon()
         SetTimer(messageWindow, kTrayTimer, 5000, nullptr);
 }
 
+// Windows documents no way to make a popup menu dark, so this is the one its own programs use: two functions of
+// uxtheme that have a number and no name. The first says whether the process's menus are dark, which it has meant since
+// Windows 10 1903, and the second makes menus forget the colors they last opened with. Where either is missing, the
+// menu stays light.
+void SetMenusDark(bool dark)
+{
+    using SetPreferredAppMode = int(WINAPI*)(int);
+    using FlushMenuThemes = void(WINAPI*)();
+    constexpr int kDefault = 0, kForceDark = 2;
+    static const HMODULE uxtheme = ApiInformation::IsApiContractPresent(L"Windows.Foundation.UniversalApiContract", 8)
+                                       ? LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)
+                                       : nullptr;
+    if (!uxtheme)
+        return;
+    const auto setMode = reinterpret_cast<SetPreferredAppMode>(GetProcAddress(uxtheme, MAKEINTRESOURCEA(135)));
+    const auto flush = reinterpret_cast<FlushMenuThemes>(GetProcAddress(uxtheme, MAKEINTRESOURCEA(136)));
+    if (!setMode || !flush)
+        return;
+    setMode(dark ? kForceDark : kDefault);
+    flush();
+}
+
 void TrayMenu(int x, int y)
 {
     const HMENU menu = CreatePopupMenu();
@@ -187,7 +209,13 @@ void TrayMenu(int x, int y)
     // Otherwise the menu stays open when clicking elsewhere.
     SetForegroundWindow(messageWindow);
     const UINT align = GetSystemMetrics(SM_MENUDROPALIGNMENT) ? TPM_RIGHTALIGN : TPM_LEFTALIGN;
+    // Dark only while this menu is open, since the dialog that chooses a program would follow the process too.
+    const bool dark = tray.dark();
+    if (dark)
+        SetMenusDark(true);
     const UINT command = static_cast<UINT>(TrackPopupMenuEx(menu, align | TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, x, y, messageWindow, nullptr));
+    if (dark)
+        SetMenusDark(false);
     PostMessageW(messageWindow, WM_NULL, 0, 0);
     DestroyMenu(menu);
     switch (command)

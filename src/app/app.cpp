@@ -187,6 +187,7 @@ bool App::Init(std::string& error)
 
     // Closing the launcher leaves Unishade running in the notification area, where Quit ends it. Without one, it quits.
     platform::AddTrayIcon({ .open = [this] { ShowLauncher(); },
+                            .dark = [this] { return settings.darkMenu; },
                             .effectsShown = [this] { return captureEnabled; },
                             .toggleEffects = [this] { ToggleOverlay(); },
                             .quit = [this] { Quit(); } });

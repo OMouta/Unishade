@@ -98,6 +98,7 @@ void SetupLauncherWindow(GLFWwindow* window);
 struct Tray
 {
     std::function<void()> open; // a click on the icon, or Open Unishade in its menu
+    std::function<bool()> dark; // whether its menu is dark, as Unishade's theme is
     std::function<bool()> effectsShown;
     std::function<void()> toggleEffects;
     std::function<void()> quit;
