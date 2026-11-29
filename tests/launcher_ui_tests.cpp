@@ -535,6 +535,7 @@ public:
     }
     void Copy(const std::string& text) override { copied = text; }
     std::string copied;
+    void SaveFrames() override { calls.push_back("save"); }
 };
 
 void DebugFrame(DebugHost& host)
@@ -660,6 +661,8 @@ bool DebugViewTests()
     DebugFrame(host);
     ok &= Check(DebugDrag(host, "Copy", 0, 0) && host.copied == "GPU: A graphics card\nSkipped: 40% of frames\nShown: 60 fps\nFrame limit: Off\n",
                 "the hidden lines too");
+    host.calls.clear();
+    ok &= Check(DebugDrag(host, "Save CSV", 0, 0) && host.calls == std::vector<std::string>{ "save" }, "Save CSV asks for the file of frames");
 
     host.model.editing = false;
     DebugFrame(host);

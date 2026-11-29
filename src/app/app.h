@@ -117,6 +117,10 @@ public:
 #endif
     // The frame rates and frame times the debug view shows.
     FrameStats frameStats;
+    // The frames shown while it shows. SaveFrames writes them to a CSV file in the data folder, named after the time,
+    // and says where it went.
+    FrameHistory frameHistory;
+    void SaveFrames();
     // What else it says about how the overlay runs.
     struct OverlayFacts
     {

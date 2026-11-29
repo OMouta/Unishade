@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 namespace
 {
@@ -83,6 +84,35 @@ int main()
     Run(kept, 0, 90, 60, 60, 1.0);
     ok &= Check(kept.Seconds() == FrameStats::kSeconds && kept.Frames() == FrameStats::kFrames, "only the newest seconds and frames are kept");
     ok &= Check(Near(kept.SecondAt(0).game, 60, 2) && Near(kept.SecondAt(FrameStats::kSeconds - 1).shown, 60, 2), "and read from the oldest to the newest");
+
+    // The frames the debug view saves as a CSV file.
+    FrameHistory history;
+    const std::string columns = "time_s,frame,work_ms,latency_ms";
+    ok &= Check(history.Frames() == 0 && history.Csv() == columns + "\n", "a file of no frames has only the columns' names");
+    history.Gpu("A@a.fx", 1);
+    ok &= Check(history.Csv() == columns + "\n", "an effect's time before any frame belongs to none");
+    history.Shown(10, 5, 2, 0);
+    history.Gpu("A@a.fx", 0.5f);
+    history.Shown(10.5, 6, 3.25, 10.48);
+    history.Gpu("A@a.fx", 0.6f);
+    history.Gpu("B, the \"second\"@b.fx", 1);
+    history.Shown(11, 6, 1, 10.48);
+    history.Gpu("B, the \"second\"@b.fx", 1.25f);
+    ok &= Check(history.Frames() == 3 && history.Csv() == columns + ",gpu_ms A@a.fx,\"gpu_ms B, the \"\"second\"\"@b.fx\"\n"
+                                                                    "0.0000,5,2.000,,0.500,\n"
+                                                                    "0.5000,6,3.250,20.000,0.600,1.000\n"
+                                                                    "1.0000,6,1.000,,,1.250\n",
+                "each frame is a row, with nothing where a time is not known or an effect did not run, and an effect that came later keeps the rows before it");
+    history.Clear();
+    ok &= Check(history.Frames() == 0 && history.Csv() == columns + "\n", "clearing forgets the frames and the effects");
+    for (size_t frame = 0; frame < FrameHistory::kFrames + 10; ++frame)
+    {
+        history.Shown(static_cast<double>(frame), frame, 1, 0);
+        history.Gpu("A@a.fx", 2);
+    }
+    const std::string start = columns + ",gpu_ms A@a.fx\n0.0000,10,1.000,,2.000\n";
+    ok &= Check(history.Frames() == FrameHistory::kFrames && history.Csv().compare(0, start.size(), start) == 0,
+                "only the newest frames are kept, the oldest of them first");
 
     return ok ? 0 : 1;
 }

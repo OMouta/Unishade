@@ -790,10 +790,46 @@ void App::RenderOverlay()
     menuHovered = io.WantCaptureMouse;
     menuTyping = io.WantTextInput;
     EndUi(overlay);
-    frameStats.Shown(Now(), frame.serial, (Now() - started) * 1000, frame.captured);
+    const double shown = Now();
+    frameStats.Shown(shown, frame.serial, (shown - started) * 1000, frame.captured);
+    // A row for the file the debug view saves, with each effect by the name presets have for it.
+    if (settings.debugInfo)
+    {
+        frameHistory.Shown(shown, frame.serial, (shown - started) * 1000, frame.captured);
+        for (const fx::Technique& technique : runtime.Techniques())
+            if (technique.gpuMs > 0)
+                frameHistory.Gpu(fx::TechniqueKey(technique, runtime.Effects()[technique.effect]), technique.gpuMs);
+    }
+    else
+        frameHistory.Clear();
 
     if (screenshot)
         SaveScreenshot();
+}
+
+void App::SaveFrames()
+{
+    char stamp[64];
+    const time_t now = time(nullptr);
+    tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    strftime(stamp, sizeof(stamp), "%Y-%m-%d %H-%M-%S", &local);
+    const fs::path path = DataDirectory() / (std::string("Unishade frames ") + stamp + ".csv");
+    if (!WriteFile(path, frameHistory.Csv()))
+    {
+        Report(LogLevel::Warning, "Could not save the frames to %s.", path.string().c_str());
+        ShowToast("Could not save the frames");
+        return;
+    }
+    Log(LogLevel::Info, "Frames saved to %s", path.string().c_str());
+    std::string folder = path.parent_path().string();
+    if (const char* home = getenv("HOME"); home && *home && folder.rfind(home, 0) == 0)
+        folder = "~" + folder.substr(strlen(home));
+    ShowToast("Frames saved to " + folder);
 }
 
 App::OverlayFacts App::DescribeOverlay() const

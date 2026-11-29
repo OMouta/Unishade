@@ -35,6 +35,8 @@ constexpr float kHidden = 0.5f;
 // A graph is this many lines high.
 constexpr float kGraphLines = 2;
 constexpr char kCopy[] = "Copy";
+constexpr char kSave[] = "Save CSV";
+constexpr float kWordGap = 14; // between the two
 
 // The lines have to read over any picture, so they are light with a dark line around them, whatever the menu's theme.
 constexpr ImU32 kName = IM_COL32(204, 206, 218, 255);
@@ -408,7 +410,8 @@ void Draw(const Model& model, Host& host, float windowScale)
     // Where it was left, or where the mouse has it, and from there as far over as keeps all of it on the game.
     // With the menu open the hidden lines and the words under them make it higher, and it is wide enough for them and
     // the corner beside them.
-    const float inside = editing ? std::max({ names + values, others, Width(pen, kCopy) + S(kCorner) }) : names + values;
+    const float copyWidth = std::ceil(Width(pen, kCopy)) + S(kWordGap);
+    const float inside = editing ? std::max({ names + values, others, copyWidth + Width(pen, kSave) + S(kCorner) }) : names + values;
     const float under = editing ? line * static_cast<float>(hidden.size()) + S(kWords) + line : 0;
     const ImVec2 size(std::round(S(kGutter) + inside + S(kPad)), std::round(S(kGrab) + listed + under + S(kPad)));
     const float margin = std::round(kMargin * windowScale);
@@ -592,6 +595,7 @@ void Draw(const Model& model, Host& host, float windowScale)
     }
     const ImVec2 words(origin.x, origin.y + top + std::round(S(kWords)));
     const bool copy = Word(pen, kCopy, words, line, inset, "Copy every number as text", windowScale);
+    const bool save = Word(pen, kSave, words + ImVec2(copyWidth, 0), line, inset, "Save a CSV file with a row for each frame shown lately", windowScale);
     ImGui::End();
     ImGui::GetStyle() = style;
     ImGui::PopFont();
@@ -600,5 +604,7 @@ void Draw(const Model& model, Host& host, float windowScale)
         host.SetLines(*changed);
     if (copy)
         host.Copy(Text(model));
+    if (save)
+        host.SaveFrames();
 }
 } // namespace debug_view

@@ -592,6 +592,11 @@ public:
         app.ShowToast("Debug info copied");
     }
 
+    void SaveFrames() override
+    {
+        app.SaveFrames();
+    }
+
 private:
     App& app;
 };

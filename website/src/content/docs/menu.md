@@ -56,6 +56,8 @@ The button with the pulse line shows or hides the [debug info](/docs/games/#perf
 
 While the menu is open, drag the bar along its top to move it, and its corner to make the text bigger or smaller. **Copy** puts every number on the clipboard as text, to paste into a message or a bug report.
 
+**Save CSV** saves a row for each frame shown lately to a file named `Unishade frames` with the date and time, in Unishade's data folder, which **Settings > About > Data folder** opens. A row says when the frame was shown, which of the game's frames it holds, how many milliseconds Unishade worked on it, how old the game's picture was, and how many milliseconds the graphics card worked on each effect. The file holds up to 14,400 frames, a minute at 240 frames a second, from when the debug info was turned on.
+
 Each line has a dot that hides it, and dragging a line changes the order. The hidden lines are listed under the others while the menu is open. Click one to show it again. Some start hidden: each effect's time on the graphics card, the frame rate limit, the display's refresh rate, the upscaling, whether the game's picture stays on the graphics card, and two graphs, of the frame rates over the last minute and of the last frames' times.
 
 ## Look

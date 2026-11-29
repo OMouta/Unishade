@@ -147,7 +147,7 @@ Files include each other by their path from `src`, such as `#include "gpu/gpu.h"
 | `hotkeys.cpp`, `hotkeys.h` | Shortcuts as Dear ImGui keys and modifiers, read from and written to text |
 | `hotkey_text.h` | How shortcuts are written, such as `Ctrl+Shift+F8` |
 | `frame_limit.h` | Holds frames to a rate |
-| `frame_stats.h` | What the debug view shows: frames a second and how long Unishade works on each |
+| `frame_stats.h` | What the debug view shows: frames a second and how long Unishade works on each. Also the frames it saves as a CSV file |
 | `old_settings.h` | Windows: the settings of the ReShade host of Unishade 0.6.3 and earlier, which `Unishade.ini` starts from |
 
 ### `base/`
