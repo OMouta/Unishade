@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -767,7 +768,8 @@ void App::RenderOverlay()
         runtime.Render(surface.commands, Source(), effects);
     FullBarrier(surface.commands);
     const GpuImage& output = runtime.Output();
-    if (!Upscale(surface.commands, effectResolution, output, surface.image, surface.extent))
+    upscaled = Upscale(surface.commands, effectResolution, output, surface.image, surface.extent);
+    if (!upscaled)
     {
         VkImageBlit blit{};
         blit.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
@@ -792,6 +794,11 @@ void App::RenderOverlay()
 
     if (screenshot)
         SaveScreenshot();
+}
+
+App::OverlayFacts App::DescribeOverlay() const
+{
+    return { frameRateLimit, static_cast<int>(std::lround(1 / overlayInterval)), frame.image != VK_NULL_HANDLE, frame.hdr, upscaled };
 }
 
 // What effects read of the keyboard and mouse. Keys are read for the whole system, so only while they go to the game

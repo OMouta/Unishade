@@ -117,6 +117,16 @@ public:
 #endif
     // The frame rates and frame times the debug view shows.
     FrameStats frameStats;
+    // What else it says about how the overlay runs.
+    struct OverlayFacts
+    {
+        int frameRateLimit = 0; // the most frames a second it shows, or 0 for every frame
+        int refreshRate = 0;    // of the monitor it is on
+        bool onGpu = false;     // the game's picture comes on the graphics card rather than through memory
+        bool hdr = false;       // and is kept HDR
+        bool upscaled = false;  // the last frame was upscaled with FSR rather than stretched
+    };
+    OverlayFacts DescribeOverlay() const;
     // A short message at the bottom of the game, with an optional key before it.
     void ShowToast(std::string text, double seconds = 3.0, std::string key = {});
     std::string HotkeyText(int id) const;
@@ -243,6 +253,7 @@ private:
     double nextHdrCheck = 0; // when the overlay's surface is asked again whether it can show HDR
 #endif
     bool renderHeld = false; // a render was held back and is due once overlayInterval has passed
+    bool upscaled = false;   // the last frame was upscaled with FSR
     double lastLauncherFrame = 0;
     double lastAutoSave = 0;
     double captureRetry = 0;

@@ -639,6 +639,17 @@ bool DebugViewTests()
     DebugDrag(host, "on", 0, 0);
     ok &= Check(host.model.lines == "-gpu,-skipped,shown,-limit", "a line the kept order does not name comes after the others, shown or hidden as it starts");
 
+    // Rows of its own, as each effect's time is one.
+    DebugHost rows;
+    rows.model.editing = true;
+    rows.model.metrics = { { "first", "First", "1" },
+                           { "times", "Effect times", "-", false, true, { { "Curves", "0.40 ms" }, { "Bloom", "1.20 ms" } } },
+                           { "last", "Last", "2" } };
+    DebugFrame(rows);
+    const std::optional<ImVec2> first = Find("line", 0), last = Find("line", 2);
+    ok &= Check(first && last && about(last->y - first->y, 54), "a metric with rows has a line for each row");
+    ok &= Check(DebugDrag(rows, "line", 0, 30) && rows.model.lines == "times,first,last", "and its rows change places with another line as one");
+
     host.model.editing = false;
     DebugFrame(host);
     ok &= Check(!Find("move") && !Find("size") && !Find("on"), "the bar, the corner and the dots go when the menu closes");

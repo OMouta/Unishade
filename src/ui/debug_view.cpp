@@ -304,13 +304,23 @@ void Draw(const Model& model, Host& host, float windowScale)
     PushSize(kText, true);
     Pen pen = PenFor(ImGui::GetForegroundDrawList());
 
-    float names = 0, values = 0, others = 0;
+    const float line = std::round(S(kLine));
+    // A metric with rows is as high as its rows.
+    const auto height = [&](size_t metric) { return line * static_cast<float>(std::max<size_t>(model.metrics[metric].rows.size(), 1)); };
+    float names = 0, values = 0, others = 0, listed = 0;
     ImGuiID lines = ImHashData(&kit::scale, sizeof(kit::scale));
+    const auto measure = [&](const std::string& name, const std::string& value) {
+        names = std::max(names, Width(pen, name));
+        values = std::max(values, Width(pen, value));
+        lines = ImHashStr(name.c_str(), 0, lines);
+    };
     for (const size_t metric : shown)
     {
-        names = std::max(names, Width(pen, model.metrics[metric].name));
-        values = std::max(values, Width(pen, model.metrics[metric].value));
-        lines = ImHashStr(model.metrics[metric].id.c_str(), 0, lines);
+        if (model.metrics[metric].rows.empty())
+            measure(model.metrics[metric].name, model.metrics[metric].value);
+        for (const Row& row : model.metrics[metric].rows)
+            measure(row.name, row.value);
+        listed += height(metric);
     }
     for (const size_t metric : hidden)
         others = std::max(others, Width(pen, model.metrics[metric].name));
@@ -321,8 +331,6 @@ void Draw(const Model& model, Host& host, float windowScale)
     names = shown.empty() ? 0 : std::ceil(names + S(kGap));
 
     // Where it was left, or where the mouse has it, and from there as far over as keeps all of it on the game.
-    const float line = std::round(S(kLine));
-    const float listed = line * static_cast<float>(shown.size());
     const float inside = editing ? std::max({ names + values, others, S(kLeast) }) : names + values;
     const ImVec2 size(std::round(S(kGutter) + inside + S(kPad)), std::round(S(kGrab) + listed + line * static_cast<float>(hidden.size()) + S(kPad)));
     const float margin = std::round(kMargin * windowScale);
@@ -333,16 +341,28 @@ void Draw(const Model& model, Host& host, float windowScale)
     const ImVec2 max = min + size;
     const ImVec2 origin(min.x + std::round(S(kGutter)), min.y + std::round(S(kGrab)));
     const float inset = std::round((line - ImGui::GetFontSize()) / 2);
-    const auto write = [&](const Metric& metric, float top, bool on) {
+    // A metric's line, or its rows, from top down.
+    const auto write = [&](const Metric& metric, float top) {
         const ImVec2 at(origin.x, origin.y + top + inset);
-        Write(pen, at, metric.name, kName, on ? 1.0f : kHidden);
-        if (on)
+        if (metric.rows.empty())
+        {
+            Write(pen, at, metric.name, kName);
             Write(pen, at + ImVec2(names, 0), metric.value, metric.caution ? kCaution : kValue);
+        }
+        for (size_t i = 0; i < metric.rows.size(); ++i)
+        {
+            Write(pen, at + ImVec2(0, line * static_cast<float>(i)), metric.rows[i].name, kName);
+            Write(pen, at + ImVec2(names, line * static_cast<float>(i)), metric.rows[i].value, kValue);
+        }
     };
     if (!editing)
     {
-        for (size_t i = 0; i < shown.size(); ++i)
-            write(model.metrics[shown[i]], line * static_cast<float>(i), true);
+        float top = 0;
+        for (const size_t metric : shown)
+        {
+            write(model.metrics[metric], top);
+            top += height(metric);
+        }
         ImGui::PopFont();
         kit::scale = saved;
         return;
@@ -365,7 +385,7 @@ void Draw(const Model& model, Host& host, float windowScale)
     Edit(model, host, pen, min, max, lowest, highest, windowScale);
 
     // While a line is dragged, the lines are in the order the drag has given them so far, and the dragged one changes
-    // places with the line next to it once it is halfway over it.
+    // places with the line next to it once its edge is halfway over that one.
     const auto id = [&](size_t metric) -> const std::string& { return model.metrics[metric].id; };
     const auto place = [&](const std::string& held) {
         return static_cast<size_t>(std::find_if(shown.begin(), shown.end(), [&](size_t metric) { return id(metric) == held; }) - shown.begin());
@@ -386,18 +406,21 @@ void Draw(const Model& model, Host& host, float windowScale)
     if (state.dragging)
     {
         size_t at = place(state.held);
-        dragged = std::clamp(io.MousePos.y - state.heldOffset - origin.y, 0.0f, listed - line);
+        const float high = height(shown[at]);
+        dragged = std::clamp(io.MousePos.y - state.heldOffset - origin.y, 0.0f, listed - high);
         for (bool moved = true; moved;)
         {
-            const float top = line * static_cast<float>(at);
+            float top = 0;
+            for (size_t i = 0; i < at; ++i)
+                top += height(shown[i]);
             moved = false;
-            if (at + 1 < shown.size() && dragged + line > top + line * 1.5f)
+            if (at + 1 < shown.size() && dragged + high > top + high + height(shown[at + 1]) / 2)
             {
                 std::swap(shown[at], shown[at + 1]);
                 ++at;
                 moved = true;
             }
-            else if (at > 0 && dragged < top - line / 2)
+            else if (at > 0 && dragged < top - height(shown[at - 1]) / 2)
             {
                 std::swap(shown[at], shown[at - 1]);
                 --at;
@@ -411,13 +434,13 @@ void Draw(const Model& model, Host& host, float windowScale)
 
     std::optional<std::string> changed;
     const float dotX = std::round((min.x + origin.x) / 2);
-    for (size_t i = 0; i < shown.size(); ++i)
+    float top = 0;
+    for (const size_t index : shown)
     {
-        const Metric& metric = model.metrics[shown[i]];
-        const float top = line * static_cast<float>(i);
+        const Metric& metric = model.metrics[index];
         ImGui::PushID(metric.id.c_str());
         ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + top));
-        ImGui::InvisibleButton("line", ImVec2(max.x - origin.x, line));
+        ImGui::InvisibleButton("line", ImVec2(max.x - origin.x, height(index)));
         if (ImGui::IsItemActivated())
         {
             state.held = metric.id;
@@ -460,16 +483,16 @@ void Draw(const Model& model, Host& host, float windowScale)
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
         Hint("Hide", windowScale);
         if (hide)
-            changed = Toggled(model, entries, shown[i], false);
+            changed = Toggled(model, entries, index, false);
         ImGui::PopID();
         const float at = state.dragging && state.held == metric.id ? dragged : top;
         Dot(pen, ImVec2(dotX, origin.y + at + line / 2), true, over);
-        write(metric, at, true);
+        write(metric, at);
+        top += height(index);
     }
-    for (size_t i = 0; i < hidden.size(); ++i)
+    for (const size_t index : hidden)
     {
-        const Metric& metric = model.metrics[hidden[i]];
-        const float top = listed + line * static_cast<float>(i);
+        const Metric& metric = model.metrics[index];
         ImGui::PushID(metric.id.c_str());
         ImGui::SetCursorScreenPos(ImVec2(min.x, origin.y + top));
         const bool show = ImGui::InvisibleButton("on", ImVec2(size.x, line));
@@ -478,10 +501,11 @@ void Draw(const Model& model, Host& host, float windowScale)
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
         Hint("Show", windowScale);
         if (show)
-            changed = Toggled(model, entries, hidden[i], true);
+            changed = Toggled(model, entries, index, true);
         ImGui::PopID();
         Dot(pen, ImVec2(dotX, origin.y + top + line / 2), false, over);
-        write(metric, top, false);
+        Write(pen, ImVec2(origin.x, origin.y + top + inset), metric.name, kName, kHidden);
+        top += line;
     }
     ImGui::End();
     ImGui::GetStyle() = style;

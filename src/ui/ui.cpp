@@ -635,7 +635,36 @@ void DrawDebugInfo(App& app, float scale)
     const auto& techniques = app.runtime.Techniques();
     snprintf(text, sizeof(text), "%d on", static_cast<int>(std::count_if(techniques.begin(), techniques.end(), [](const auto& technique) { return technique.enabled; })));
     line("effects", "Effects", text);
+    // How long the graphics card works on the effects, which the runtime measures while this shows, and on each of
+    // them, as a row each.
+    debug_view::Metric each{ "effect_times", "Effect times", "-", false, false };
+    float gpuMs = 0;
+    for (const fx::Technique& technique : techniques)
+        if (technique.gpuMs > 0)
+        {
+            gpuMs += technique.gpuMs;
+            snprintf(text, sizeof(text), "%.2f ms", technique.gpuMs);
+            each.rows.push_back({ technique.label.empty() ? technique.name : technique.label, text });
+        }
+    if (gpuMs > 0)
+        snprintf(text, sizeof(text), "%.2f ms", gpuMs);
+    else
+        snprintf(text, sizeof(text), "-");
+    line("gpu_time", "GPU time", text);
+    model.metrics.push_back(std::move(each));
     line("gpu", "GPU", gpu.properties.deviceName);
+    // The rest are hidden until the user shows them.
+    const auto hidden = [&](const char* id, const char* name, const char* value) { model.metrics.push_back({ id, name, value, false, false }); };
+    const App::OverlayFacts facts = app.DescribeOverlay();
+    if (facts.frameRateLimit)
+        snprintf(text, sizeof(text), "%d fps", facts.frameRateLimit);
+    else
+        snprintf(text, sizeof(text), "Off");
+    hidden("frame_limit", "Frame limit", text);
+    snprintf(text, sizeof(text), "%d Hz", facts.refreshRate);
+    hidden("display", "Display", text);
+    hidden("upscaling", "Upscaling", app.effectResolution == 100 ? "Off" : facts.upscaled ? "FSR 1" : "Bilinear");
+    hidden("capture", "Capture", facts.hdr ? "On the graphics card, in HDR" : facts.onGpu ? "On the graphics card" : "Through memory");
     DebugHost host(app);
     debug_view::Draw(model, host, scale);
 }

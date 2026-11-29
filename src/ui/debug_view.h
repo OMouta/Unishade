@@ -10,6 +10,12 @@
 
 namespace debug_view
 {
+struct Row
+{
+    std::string name;
+    std::string value;
+};
+
 // A line: a name and its value.
 struct Metric
 {
@@ -18,6 +24,9 @@ struct Metric
     std::string value;
     bool caution = false; // the value is worth a look, such as many frames skipped
     bool shown = true;    // until the user hides it, or shows it
+    // Lines it shows in place of its own, such as each effect's time. They are hidden and moved as one, and without
+    // any it shows its own line.
+    std::vector<Row> rows;
 };
 
 // The sizes the view goes between, in percent.
