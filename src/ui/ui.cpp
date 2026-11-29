@@ -586,6 +586,12 @@ public:
         SaveSettings(app.settings);
     }
 
+    void Copy(const std::string& text) override
+    {
+        ImGui::SetClipboardText(text.c_str());
+        app.ShowToast("Debug info copied");
+    }
+
 private:
     App& app;
 };
@@ -604,6 +610,7 @@ void DrawDebugInfo(App& app, float scale)
     model.size = app.settings.debugInfoSize;
     // On its way out the menu has given the mouse back to the game.
     model.editing = app.menuOpen;
+    model.about = "Unishade " UNISHADE_VERSION;
     char text[64];
     // Each has an id, which Unishade.ini lists the lines by.
     const auto line = [&](const char* id, const char* name, const char* value, bool caution = false) {

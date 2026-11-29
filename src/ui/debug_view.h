@@ -2,8 +2,8 @@
 
 // The debug view, which Show debug info draws over the game: plain lines of text, each a name and its value, with
 // nothing behind them, so they take little of the game's picture. While the menu is open it can be moved and made
-// bigger or smaller, and its lines hidden and put in another order. A host fills in a Model and carries out what the
-// user does through Host, as for the launcher. Text is UTF-8.
+// bigger or smaller, its lines hidden and put in another order, and its numbers copied. A host fills in a Model and
+// carries out what the user does through Host, as for the launcher. Text is UTF-8.
 
 #include <cstddef>
 #include <optional>
@@ -65,9 +65,11 @@ struct Model
     float y = 0;
     int size = 100; // in percent
     // The menu is open, so the view takes the mouse: it shows where to move it by and the corner that sizes it, each
-    // line has a dot that hides it and can be dragged to another place, and the hidden lines are listed under the
-    // others, to be shown again.
+    // line has a dot that hides it and can be dragged to another place, the hidden lines are listed under the others,
+    // to be shown again, and Copy is under those.
     bool editing = false;
+    // What the copied text starts with, such as Unishade's version.
+    std::string about;
 };
 
 class Host
@@ -78,6 +80,8 @@ public:
     virtual void SetSize(int percent) = 0;
     // As Model::lines, after a line was hidden, shown or moved.
     virtual void SetLines(const std::string& lines) = 0;
+    // Puts Text on the clipboard.
+    virtual void Copy(const std::string& text) = 0;
 
 protected:
     ~Host() = default;
@@ -86,4 +90,7 @@ protected:
 // Draws the view into the current Dear ImGui frame. scale is the window's scaling. Unless Model::editing, it is drawn
 // over everything else and takes no input.
 void Draw(const Model& model, Host& host, float scale);
+// What Copy copies: Model::about, then every metric but the graphs on a line each, as "Name: value", in the order
+// Model::lines keeps, the hidden ones too, since what is pasted into a report is better whole.
+std::string Text(const Model& model);
 } // namespace debug_view

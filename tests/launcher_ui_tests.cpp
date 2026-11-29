@@ -533,6 +533,8 @@ public:
         model.lines = lines;
         calls.push_back("lines " + lines);
     }
+    void Copy(const std::string& text) override { copied = text; }
+    std::string copied;
 };
 
 void DebugFrame(DebugHost& host)
@@ -651,6 +653,13 @@ bool DebugViewTests()
     ok &= Check(first && last && about(last->y - first->y, 54), "a metric with rows has a line for each row");
     ok &= Check(last && graph && about(graph->y - last->y, 27), "and a graph the room of two lines");
     ok &= Check(DebugDrag(rows, "line", 0, 30) && rows.model.lines == "times,first,last,rates", "rows change places with another line as one");
+
+    rows.model.about = "Unishade 1.2.3";
+    ok &= Check(DebugDrag(rows, "Copy", 0, 0) && rows.copied == "Unishade 1.2.3\nCurves: 0.40 ms\nBloom: 1.20 ms\nFirst: 1\nLast: 2\n",
+                "Copy copies each number on a line of its own, in the lines' order, without the graph");
+    DebugFrame(host);
+    ok &= Check(DebugDrag(host, "Copy", 0, 0) && host.copied == "GPU: A graphics card\nSkipped: 40% of frames\nShown: 60 fps\nFrame limit: Off\n",
+                "the hidden lines too");
 
     host.model.editing = false;
     DebugFrame(host);

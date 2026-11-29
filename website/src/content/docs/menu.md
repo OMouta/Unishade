@@ -54,7 +54,7 @@ The camera button opens the screenshot's settings. **Take screenshot** saves one
 
 The button with the pulse line shows or hides the [debug info](/docs/games/#performance). It starts at the top right of the game.
 
-While the menu is open, drag the bar along its top to move it, and its corner to make the text bigger or smaller.
+While the menu is open, drag the bar along its top to move it, and its corner to make the text bigger or smaller. **Copy** puts every number on the clipboard as text, to paste into a message or a bug report.
 
 Each line has a dot that hides it, and dragging a line changes the order. The hidden lines are listed under the others while the menu is open. Click one to show it again. Some start hidden: each effect's time on the graphics card, the frame rate limit, the display's refresh rate, the upscaling, whether the game's picture stays on the graphics card, and two graphs, of the frame rates over the last minute and of the last frames' times.
 

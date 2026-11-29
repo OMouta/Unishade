@@ -29,11 +29,12 @@ constexpr float kGrab = 12;   // over the lines, where the bar that moves the vi
 constexpr float kGutter = 16; // before the lines, where each line's dot goes
 constexpr float kPad = 8;     // around the lines otherwise
 constexpr float kCorner = 14; // the corner that sizes the view
-constexpr float kLeast = 48;  // the narrowest the view is while the menu is open, for its bar and its corner
+constexpr float kWords = 4;   // between the lines and the words under them, which are pressed
 // How much of a hidden line shows while the menu is open.
 constexpr float kHidden = 0.5f;
 // A graph is this many lines high.
 constexpr float kGraphLines = 2;
+constexpr char kCopy[] = "Copy";
 
 // The lines have to read over any picture, so they are light with a dark line around them, whatever the menu's theme.
 constexpr ImU32 kName = IM_COL32(204, 206, 218, 255);
@@ -301,6 +302,24 @@ void Plot(const Pen& pen, const Graph& graph, ImVec2 min, float height)
     pen.draw->AddPolyline(points.data(), static_cast<int>(points.size()), kValue, ImDrawFlags_None, pen.outline);
 }
 
+// A word that is pressed, written as the lines are and underlined to tell it from them. Returns true when clicked.
+bool Word(const Pen& pen, const char* label, ImVec2 at, float line, float inset, const char* tip, float windowScale)
+{
+    const float width = std::ceil(Width(pen, label));
+    ImGui::SetCursorScreenPos(at);
+    const bool clicked = ImGui::InvisibleButton(label, ImVec2(width, line));
+    const bool hovered = ImGui::IsItemHovered();
+    if (hovered)
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    Hint(tip, windowScale);
+    const ImU32 color = hovered ? kValue : kName;
+    const ImVec2 under(at.x, at.y + line - inset), around(pen.outline, pen.outline);
+    pen.draw->AddRectFilled(under - around, under + ImVec2(width, pen.outline) + around, kOutline);
+    Write(pen, at + ImVec2(0, inset), label, color);
+    pen.draw->AddRectFilled(under, under + ImVec2(width, pen.outline), color);
+    return clicked;
+}
+
 // The dot before a line, which shows or hides it: filled while the line shows, a ring while it is hidden.
 void Dot(const Pen& pen, ImVec2 center, bool on, bool hovered)
 {
@@ -312,6 +331,23 @@ void Dot(const Pen& pen, ImVec2 center, bool on, bool hovered)
         pen.draw->AddCircle(center, radius - pen.outline / 2, hovered ? kValue : kName, 0, pen.outline);
 }
 } // namespace
+
+std::string Text(const Model& model)
+{
+    std::string text = model.about.empty() ? std::string() : model.about + "\n";
+    for (const Entry& entry : Arrange(model))
+    {
+        const Metric& metric = model.metrics[entry.metric];
+        // A graph has nothing to say in text.
+        if (metric.graph)
+            continue;
+        if (metric.rows.empty())
+            text += metric.name + ": " + metric.value + "\n";
+        for (const Row& row : metric.rows)
+            text += row.name + ": " + row.value + "\n";
+    }
+    return text;
+}
 
 void Draw(const Model& model, Host& host, float windowScale)
 {
@@ -370,8 +406,11 @@ void Draw(const Model& model, Host& host, float windowScale)
     names = shown.empty() ? 0 : std::ceil(names + S(kGap));
 
     // Where it was left, or where the mouse has it, and from there as far over as keeps all of it on the game.
-    const float inside = editing ? std::max({ names + values, others, S(kLeast) }) : names + values;
-    const ImVec2 size(std::round(S(kGutter) + inside + S(kPad)), std::round(S(kGrab) + listed + line * static_cast<float>(hidden.size()) + S(kPad)));
+    // With the menu open the hidden lines and the words under them make it higher, and it is wide enough for them and
+    // the corner beside them.
+    const float inside = editing ? std::max({ names + values, others, Width(pen, kCopy) + S(kCorner) }) : names + values;
+    const float under = editing ? line * static_cast<float>(hidden.size()) + S(kWords) + line : 0;
+    const ImVec2 size(std::round(S(kGutter) + inside + S(kPad)), std::round(S(kGrab) + listed + under + S(kPad)));
     const float margin = std::round(kMargin * windowScale);
     const ImVec2 lowest(margin, margin);
     const ImVec2 highest(std::max(io.DisplaySize.x - size.x - margin, margin), std::max(io.DisplaySize.y - size.y - margin, margin));
@@ -551,11 +590,15 @@ void Draw(const Model& model, Host& host, float windowScale)
         Write(pen, ImVec2(origin.x, origin.y + top + inset), metric.name, kName, kHidden);
         top += line;
     }
+    const ImVec2 words(origin.x, origin.y + top + std::round(S(kWords)));
+    const bool copy = Word(pen, kCopy, words, line, inset, "Copy every number as text", windowScale);
     ImGui::End();
     ImGui::GetStyle() = style;
     ImGui::PopFont();
     kit::scale = saved;
     if (changed && *changed != Lines(model, entries))
         host.SetLines(*changed);
+    if (copy)
+        host.Copy(Text(model));
 }
 } // namespace debug_view
