@@ -5,13 +5,18 @@ on:
     branches: ['**']
   pull_request:
   # Manual runs are signed by SignPath. With release on, they're signed with the release certificate and published as
-  # the version in CMakeLists.txt. Otherwise they're signed with the test certificate, to try the signing.
+  # the version in CMakeLists.txt. Otherwise they're signed with the test certificate, to try the signing. With sign
+  # off, nothing is signed, and a release says so in its notes.
   workflow_dispatch:
     inputs:
       release:
         description: Publish a release
         type: boolean
         default: false
+      sign:
+        description: Sign with SignPath
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -64,7 +69,7 @@ jobs:
       # Setup embeds Unishade.exe and UnishadeUi.dll, so they're signed before Setup is built, and Setup after.
       - name: Upload the program for signing
         id: unsigned-program
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: unsigned-program
@@ -73,7 +78,7 @@ jobs:
             build/Release/UnishadeUi.dll
           if-no-files-found: error
       - name: Sign the program
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
         uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -91,7 +96,7 @@ jobs:
         run: cmake --build build --config Release --target installer
       # Building Setup must not have relinked them, or Setup would embed unsigned copies.
       - name: Check Setup embedded the signed program
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
         shell: pwsh
         run: |
           foreach ($file in 'build/Release/Unishade.exe', 'build/Release/UnishadeUi.dll') {
@@ -99,14 +104,14 @@ jobs:
           }
       - name: Upload Setup for signing
         id: unsigned-setup
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: unsigned-setup
           path: build/installer/Unishade-Setup-*.exe
           if-no-files-found: error
       - name: Sign Setup
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
         uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -280,6 +285,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: v${{ needs.build.outputs.version }}
+          SIGN: ${{ inputs.sign }}
         run: |
           mkdir upload
           cp release/build/Release/Unishade.exe release/build/Release/UnishadeUi.dll "release/build/installer/Unishade-Setup-${RELEASE_TAG#v}.exe" release/LICENSE \
@@ -300,9 +306,12 @@ jobs:
           The macOS and Linux builds are experimental.
 
           SHA256SUMS.txt lists the SHA-256 of each file. To check a download, run `sha256sum -c SHA256SUMS.txt --ignore-missing` in the folder you downloaded to, or compare the output of `Get-FileHash <file>` in PowerShell, or `shasum -a 256 <file>` on a Mac.
-
-          Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). [Code signing policy](https://unishade.me/code-signing/)
           NOTES
+          if [ "$SIGN" = true ]; then
+            printf '\n%s\n' 'Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). [Code signing policy](https://unishade.me/code-signing/)' >> release-notes.md
+          else
+            printf '\n%s\n' "Setup isn't code-signed, so Windows may say **Windows protected your PC** before it runs. Click **More info**, then **Run anyway**." >> release-notes.md
+          fi
           gh release create "$RELEASE_TAG" upload/* --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes-file release-notes.md
       # Cloudflare builds the site from main, and a release changes nothing there. A release made with the workflow's token
       # doesn't start other workflows either, so the website workflow's release trigger doesn't fire. The deploy hook
