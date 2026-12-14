@@ -46,8 +46,9 @@ jobs:
           if [ "$RELEASE" != true ]; then
             exit 0
           fi
-          if [ "$GITHUB_REF" != refs/heads/main ]; then
-            echo "::error::Releases are made from main, not $GITHUB_REF."
+          # A fix for an older version is released from a branch named for it, when main has moved on to the next one.
+          if [ "$GITHUB_REF" != refs/heads/main ] && [ "$GITHUB_REF" != "refs/heads/$version" ]; then
+            echo "::error::Releases are made from main or a branch named for the version, not $GITHUB_REF."
             exit 1
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
