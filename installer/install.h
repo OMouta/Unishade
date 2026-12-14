@@ -80,7 +80,7 @@ const std::filesystem::path& SetupLogPath();
 std::string_view Resource(int id);
 
 // Finds the newest ReShade on reshade.me, or on GitHub when reshade.me fails, and downloads its license from that
-// version's source tag.
+// version's source tag, or from the main branch when the version has no tag yet.
 ReShadeRelease FetchReShadeRelease(const std::atomic<bool>& cancel);
 
 // Downloads everything into a temporary folder first, so a failed or cancelled download leaves the installation

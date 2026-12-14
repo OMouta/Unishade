@@ -1011,7 +1011,16 @@ ReShadeRelease FetchReShadeRelease(const std::atomic<bool>& cancel)
         SetupLog(std::string(error.what()) + " Looking for the newest ReShade on GitHub instead.");
         release.version = NewestReShadeTag(cancel);
     }
-    release.license = Fetch(L"https://raw.githubusercontent.com/crosire/reshade/v" + Wide(release.version) + L"/LICENSE.md", cancel, kListLimit);
+    try
+    {
+        release.license = Fetch(L"https://raw.githubusercontent.com/crosire/reshade/v" + Wide(release.version) + L"/LICENSE.md", cancel, kListLimit);
+    }
+    catch (const std::runtime_error& error)
+    {
+        // reshade.me can list a version before its source is tagged on GitHub. The main branch is what it was built from.
+        SetupLog(std::string(error.what()) + " Loading the ReShade license from the main branch instead.");
+        release.license = Fetch(L"https://raw.githubusercontent.com/crosire/reshade/main/LICENSE.md", cancel, kListLimit);
+    }
     if (release.license.find("Redistribution and use") == std::string::npos)
         throw std::runtime_error("Could not load the ReShade license.");
     SetupLog("Newest ReShade: " + release.version);
