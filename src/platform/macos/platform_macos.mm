@@ -196,6 +196,10 @@ void UpdateStream(SCStream* stream, uint64_t generation)
     // The frame being filled. Only this stream's callbacks use it, one at a time on the capture queue.
     platform::Frame _back;
     std::chrono::steady_clock::time_point _handedOver;
+    // What the log last said the frames hold.
+    size_t _loggedWidth, _loggedHeight;
+    CGRect _loggedContent;
+    window_rules::Crop _loggedCrop;
 }
 
 - (void)stream:(SCStream*)stream didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer ofType:(SCStreamOutputType)type
@@ -256,6 +260,19 @@ void UpdateStream(SCStream* stream, uint64_t generation)
     }
     // Also tries again an update that failed, of the size or of the rate.
     UpdateStream(stream, self.generation);
+    // What the frames hold of the window, each time that changes, so a picture that does not line up with the game
+    // can be told apart from an overlay in the wrong place.
+    if (bufferWidth != _loggedWidth || bufferHeight != _loggedHeight || !CGRectEqualToRect(content, _loggedContent) || crop.x != _loggedCrop.x ||
+        crop.y != _loggedCrop.y || crop.width != _loggedCrop.width || crop.height != _loggedCrop.height)
+    {
+        _loggedWidth = bufferWidth;
+        _loggedHeight = bufferHeight;
+        _loggedContent = content;
+        _loggedCrop = crop;
+        Log(LogLevel::Info, "Captured frames: buffer=%zux%zu, content=%.1f,%.1f %.1fx%.1f, scale_factor=%.2f, content_scale=%.3f, title_inset=%d, crop=%zu,%zu %zux%zu.",
+            bufferWidth, bufferHeight, content.origin.x, content.origin.y, content.size.width, content.size.height, scaleFactor, contentScale,
+            capture.titleInset.load(), crop.x, crop.y, crop.width, crop.height);
+    }
 
     const size_t x0 = crop.x, y0 = crop.y, width = crop.width, height = crop.height;
     platform::Frame& back = _back;
@@ -1111,6 +1128,33 @@ void MatchOverlay(GLFWwindow* window, WindowId game, bool)
             overlay.level = level;
         }
 
+        // Where AppKit put the overlay, when that is not where the game is, once the game has stayed put for a pass and
+        // the overlay was told where it is. The picture fills the overlay, so an overlay kept out of the strip of the
+        // menu bar and the camera housing would squeeze the picture, out of line with the game most at the top.
+        static Rect previousGame, loggedGame, loggedOverlay;
+        Rect wanted;
+        if (WindowBounds(game, wanted))
+        {
+            const NSRect frame = overlay.frame;
+            NSArray<NSScreen*>* screens = NSScreen.screens;
+            const double top = screens.count > 0 ? NSMaxY(screens[0].frame) : 0;
+            const Rect placed{ int(std::lround(frame.origin.x)), int(std::lround(top - NSMaxY(frame))), int(std::lround(frame.size.width)),
+                               int(std::lround(frame.size.height)) };
+            if (wanted == previousGame && !(placed == wanted) && !(wanted == loggedGame && placed == loggedOverlay))
+            {
+                loggedGame = wanted;
+                loggedOverlay = placed;
+                NSScreen* screen = overlay.screen;
+                const NSRect area = screen ? screen.frame : NSZeroRect;
+                Log(LogLevel::Info,
+                    "Overlay is not where the game is: overlay=%d,%d %dx%d, game=%d,%d %dx%d, screen=%.0f,%.0f %.0fx%.0f, safe_top=%.0f, menu_bar=%.0f.",
+                    placed.x, placed.y, placed.width, placed.height, wanted.x, wanted.y, wanted.width, wanted.height, area.origin.x,
+                    top - NSMaxY(area), area.size.width, area.size.height, screen ? screen.safeAreaInsets.top : 0.0,
+                    screen ? std::max(NSMaxY(area) - NSMaxY(screen.visibleFrame), 0.0) : 0.0);
+            }
+            previousGame = wanted;
+        }
+
         // The view's layer is MoltenVK's once the swapchain exists.
         CALayer* content = [(NSView*)glfwGetCocoaView(window) layer];
         if (!content)
@@ -1314,6 +1358,9 @@ bool StartCapture(const Window& window, std::string& error)
                                            scale = filter.pointPixelScale;
                                        const uint32_t width = uint32_t(std::lround(target.frame.size.width * scale));
                                        const uint32_t height = uint32_t(std::lround(target.frame.size.height * scale));
+                                       Log(LogLevel::Info, "Capture source: bounds=%d,%d %dx%d, frame=%.0f,%.0f %.0fx%.0f, scale=%.2f, stream=%ux%u.",
+                                           bounds.x, bounds.y, bounds.width, bounds.height, target.frame.origin.x, target.frame.origin.y,
+                                           target.frame.size.width, target.frame.size.height, scale, width, height);
                                        // A stream that starts while the overlay is hidden starts at the idle rate. A
                                        // change after this is applied once the main thread has the stream.
                                        bool idle = false;
