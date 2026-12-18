@@ -21,7 +21,7 @@ typedef struct ID3D12Device ID3D12Device;
 typedef struct ID3D12Resource ID3D12Resource;
 typedef struct Dlss5 Dlss5;
 
-// The look settings, as nvngx_dlssnr.dll 310.8.0.0 reads them.
+// The look settings, as nvngx_dlssnr.dll 310.9.16 reads them.
 typedef struct Dlss5Look
 {
     int style;            // DLSSNR.Style: 0 is Natural, 1 is Cinematic. Every other value gives one more look.

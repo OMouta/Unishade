@@ -49,7 +49,7 @@ enum
 };
 
 const UnishadeSetting kSettings[] = {
-    // nvngx_dlssnr.dll 310.8.0.0 has one more look, for every style but 0 and 1. The name is Unishade's.
+    // nvngx_dlssnr.dll 310.9.16 has one more look, for every style but 0 and 1. The name is Unishade's.
     { "Style", "Style", UNISHADE_SETTING_CHOICE, { 0 }, 0, 2, "Natural\0Cinematic\0Soft\0" },
     { "Intensity", "Intensity", UNISHADE_SETTING_SLIDER, { 1 }, 0, 1, nullptr, "From the game's picture as it is to the full effect." },
     // The DLL does not clamp the strengths. 1 is its own default.
