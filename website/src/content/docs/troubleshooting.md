@@ -42,6 +42,10 @@ Windows only. Roblox replaces its folder when it updates, which deletes Unishade
 
 Unishade needs permission to record the screen. See [screen recording permission](/docs/macos-linux/#screen-recording-permission).
 
+## Unishade stops responding
+
+On Windows, the overlay hides once Unishade has stopped responding for five seconds, so the game shows again. It comes back when Unishade does. If Unishade doesn't recover, end it in Task Manager. Either way the log says what Unishade was doing when it stopped, so attach it when you ask for help.
+
 ## The log
 
 **Settings > About > Open log** opens `Unishade.log`. The previous run's log is `Unishade.old.log` in the same folder. On Windows, Setup writes its own log to `%TEMP%\Unishade-Setup.log`.

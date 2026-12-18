@@ -1,5 +1,6 @@
 #include "app/app.h"
 #include "app/log.h"
+#include "app/watchdog.h"
 #include "effects/uimask.h"
 #include "gpu/upscale.h"
 #include "net/update.h"
@@ -219,8 +220,10 @@ void App::Run()
 {
     Log(LogLevel::Info, "Waiting for a supported game...");
     double nextStateLog = Now();
+    watchdog::Start([window = overlay.window](bool stuck) { platform::HideStuckOverlay(window, stuck); });
     while (!glfwWindowShouldClose(launcher.window))
     {
+        watchdog::Beat();
         // A render held back happens as soon as it is due, so the last change in the menu always gets drawn.
         double timeout = overlayVisible ? (menuOpen || menuClosing ? overlayInterval : 0.1) : 0.25;
         if (overlayVisible && renderHeld)
@@ -234,8 +237,11 @@ void App::Run()
             else if (overlayVisible && (glfwGetWindowAttrib(launcher.window, GLFW_FOCUSED) || glfwGetWindowAttrib(launcher.window, GLFW_HOVERED)))
                 timeout = std::min(timeout, lastLauncherFrame + 1.0 / 30 - Now());
         }
+        watchdog::Stage("waiting for window events");
         glfwWaitEventsTimeout(std::max(timeout, 0.001));
+        watchdog::Stage("reading shortcuts");
         platform::PollHotkeys();
+        watchdog::Stage("loading effects");
         runtime.Update();
         const bool installing = setup.Read().running;
         if (setup.TakeFinished())
@@ -254,13 +260,18 @@ void App::Run()
         // The installer's files load once it is done, above, not as it writes them. Whether it runs is read before
         // that check, so a run that ends in between still holds file changes until its reload.
         runtime.holdFileChanges = installing;
+        watchdog::Stage("saving screenshots");
         TakeScreenshots();
+        watchdog::Stage("updating add-ons");
         addons.Update();
 
+        watchdog::Stage("finding the game");
         UpdateTarget();
 #ifdef _WIN32
+        watchdog::Stage("updating Discord");
         UpdateDiscord();
 #endif
+        watchdog::Stage("placing the overlay");
         // Once per pass, since on X11 each asks the X server.
         const bool overlayFocused = glfwGetWindowAttrib(overlay.window, GLFW_FOCUSED);
         inFront = active && (platform::ProcessInFront(active->pid) || overlayFocused);
@@ -281,6 +292,7 @@ void App::Run()
         else if (overlayVisible && overlayFocused && active)
             platform::ReturnFocus(overlay.window, *active); // the window manager focused the overlay, which should never have it
 
+        watchdog::Stage("taking the game's picture");
         const bool newFrame = active && platform::TakeFrame(frame);
         // Capture works again, so the next failure is news.
         if (newFrame && failingWindow)
@@ -311,6 +323,7 @@ void App::Run()
             const int64_t interval = frameRateLimit ? 1000000 / frameRateLimit : 0;
             if ((!frameRateLimit || frameLimit.Ready(time, interval)) && (framePending || (wanted && Now() - lastOverlayFrame >= overlayInterval)))
             {
+                watchdog::Stage("drawing the overlay");
                 RenderOverlay();
                 framePending = false;
                 if (frameRateLimit)
@@ -324,6 +337,7 @@ void App::Run()
         // preset saved meanwhile keeps the techniques, order and sections of effects not loaded yet.
         if (settings.autoSavePresets && runtime.Dirty() && !runtime.PresetLoading() && Now() - lastAutoSave > 1.0)
         {
+            watchdog::Stage("saving the preset");
             runtime.SavePreset();
             lastAutoSave = Now();
         }
@@ -335,11 +349,13 @@ void App::Run()
         {
             // Drawing says whether it still animates. A frame that could not be drawn must not keep the loop spinning.
             launcherAnimating = false;
+            watchdog::Stage("drawing the launcher");
             RenderLauncher();
         }
         else if (!launcherShown)
             launcherAnimating = false;
     }
+    watchdog::Stop();
 }
 
 void App::Quit()
@@ -733,6 +749,7 @@ void App::RenderOverlay()
 
     const double started = Now();
     Surface& surface = overlay.surface;
+    watchdog::Stage("waiting for the overlay's next image");
     if (!surface.BeginFrame())
         return;
 #ifdef _WIN32
@@ -764,6 +781,7 @@ void App::RenderOverlay()
     // game's own.
     const bool effects = effectsEnabled && !comparing && !compareButton;
     uimask::SetPicture(frame.serial);
+    watchdog::Stage("running effects");
     if (!effects || !addons.Frame(surface, Source(), frame.serial))
         runtime.Render(surface.commands, Source(), effects);
     FullBarrier(surface.commands);
@@ -781,6 +799,7 @@ void App::RenderOverlay()
     }
     DrawGamePictures(*this, surface.commands, output, screenshot);
 
+    watchdog::Stage("drawing the menu and showing the frame");
     BeginUi(overlay);
     DrawOverlay(*this);
     // For effects in the next frame. The wheel only reaches the overlay while the menu is open.

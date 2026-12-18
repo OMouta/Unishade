@@ -80,6 +80,7 @@ set(CORE_SOURCES
     "${SRC_DIR}/app/config.cpp"
     "${SRC_DIR}/app/hotkeys.cpp"
     "${SRC_DIR}/app/log.cpp"
+    "${SRC_DIR}/app/watchdog.cpp"
     "${SRC_DIR}/effects/effects.cpp"
     "${SRC_DIR}/effects/uimask.cpp"
     "${SRC_DIR}/games/game_scan.cpp"

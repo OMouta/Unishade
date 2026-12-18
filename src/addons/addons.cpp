@@ -2,6 +2,7 @@
 #include "addons/official_addons.h"
 #include "app/config.h"
 #include "app/log.h"
+#include "app/watchdog.h"
 #include "base/ini_text.h"
 #include "gpu/gpu.h"
 #include "net/update.h"
@@ -659,6 +660,7 @@ void Addons::Start(Addon& addon)
 #endif
 
     char error[512] = "";
+    watchdog::Stage("starting an add-on", addon.manifest.name);
     library.instance = library.addon->create(&host, error, sizeof(error));
     if (!library.instance)
         return Fail(addon, error[0] ? error : "It did not start, and did not say why.");

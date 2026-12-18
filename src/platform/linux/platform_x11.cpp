@@ -1395,6 +1395,8 @@ void ShowOverlay(GLFWwindow* window, bool visible)
     glfwSetWindowAttrib(window, GLFW_FLOATING, GLFW_TRUE);
 }
 
+void HideStuckOverlay(GLFWwindow*, bool) {}
+
 void FocusOverlay(GLFWwindow* window)
 {
     Display* d = glfwGetX11Display();

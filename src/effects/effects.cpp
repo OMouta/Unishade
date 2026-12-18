@@ -1,5 +1,6 @@
 #include "effects/effects.h"
 #include "app/log.h"
+#include "app/watchdog.h"
 #include "effects/uimask.h"
 
 #include <effect_codegen.hpp>
@@ -3374,6 +3375,8 @@ void Runtime::PrepareEffects(std::chrono::steady_clock::duration budget)
             continue;
         if (std::chrono::steady_clock::now() - start > budget)
             break;
+        // The graphics card's driver builds each pipeline here, which can take seconds.
+        watchdog::Stage("preparing an effect", effect.file);
         CreateGpu(effect);
     }
     SubmitSetup();

@@ -1094,6 +1094,8 @@ void ShowOverlay(GLFWwindow* window, bool visible)
         [overlay orderOut:nil];
 }
 
+void HideStuckOverlay(GLFWwindow*, bool) {}
+
 void MatchOverlay(GLFWwindow* window, WindowId game, bool)
 {
     @autoreleasepool

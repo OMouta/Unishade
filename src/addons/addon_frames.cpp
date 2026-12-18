@@ -3,6 +3,7 @@
 #include "addons/addon_library.h"
 #include "app/config.h"
 #include "app/log.h"
+#include "app/watchdog.h"
 #include "gpu/backdrop.h"
 #include "gpu/gpu.h"
 
@@ -179,6 +180,7 @@ bool Addons::Frame(Surface& surface, const fx::Runtime::Source& source, uint64_t
             frame.sdrWhite = format == UNISHADE_FORMAT_RGBA16_FLOAT ? white : 1;
             char error[512] = "";
             library.context.wroteMotion = false;
+            watchdog::Stage("running an add-on", addon->manifest.name);
             if (library.addon->frame(library.instance, &frame, error, sizeof(error)))
             {
                 exchange->value = frame.signal;
@@ -209,13 +211,16 @@ bool Addons::Frame(Surface& surface, const fx::Runtime::Source& source, uint64_t
         Exchange::Image* result = run(before, UNISHADE_STAGE_BEFORE_EFFECTS, exchange->output);
         if (after.empty())
         {
+            watchdog::Stage("waiting for add-ons");
             if (!exchange->Finish(surface, result, depthWritten, runtime->Output(), runtime->Depth()))
                 Log(LogLevel::Warning, "%s", late);
+            watchdog::Stage("running effects");
             runtime->RenderEffects(surface.commands, true);
             return true;
         }
         // Effects then run in commands of their own, which wait for these add-ons, so the add-ons after them have
         // their result in this frame.
+        watchdog::Stage("waiting for add-ons");
         if (!exchange->semaphore && !exchange->WaitHere())
         {
             Log(LogLevel::Warning, "%s", late);
@@ -226,6 +231,7 @@ bool Addons::Frame(Surface& surface, const fx::Runtime::Source& source, uint64_t
             return false;
         exchange->Take(commands, result, depthWritten, runtime->Output(), runtime->Depth());
     }
+    watchdog::Stage("running effects");
     runtime->RenderEffects(commands, true);
     FullBarrier(commands);
     const bool between = !before.empty();
@@ -239,6 +245,7 @@ bool Addons::Frame(Surface& surface, const fx::Runtime::Source& source, uint64_t
         return false;
     }
     Exchange::Image* result = run(after, UNISHADE_STAGE_AFTER_EFFECTS, exchange->after);
+    watchdog::Stage("waiting for add-ons");
     if (!exchange->Finish(surface, result, false, runtime->Output(), runtime->Depth()))
         Log(LogLevel::Warning, "%s", late);
     return true;

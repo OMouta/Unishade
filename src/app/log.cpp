@@ -69,20 +69,18 @@ void EmergencyWrite(HANDLE out, const char* format, ...)
             WriteFile(target, text, static_cast<DWORD>(std::min(static_cast<size_t>(length), sizeof(text) - 1)), &written, nullptr);
 }
 
-void WriteStack(HANDLE out, CONTEXT context)
+// Up to count addresses of the stack that context is at, from where it is outward. A damaged stack ends the list where
+// it can no longer be read, and unreadable says so.
+unsigned Unwind(CONTEXT context, DWORD64* addresses, unsigned count, bool& unreadable)
 {
-    // A damaged stack must not keep what was written already from reaching the disk.
+    unsigned found = 0;
+    unreadable = false;
     __try
     {
 #if defined(_M_X64)
-        for (unsigned i = 0; i < 64 && context.Rip; ++i)
+        while (found < count && context.Rip)
         {
-            void* base = nullptr;
-            RtlPcToFileHeader(reinterpret_cast<void*>(context.Rip), &base);
-            char module[MAX_PATH] = "unknown";
-            if (base)
-                GetModuleFileNameA(static_cast<HMODULE>(base), module, sizeof(module));
-            EmergencyWrite(out, "  #%02u %s+0x%llX\n", i, module, static_cast<unsigned long long>(context.Rip - reinterpret_cast<uintptr_t>(base)));
+            addresses[found++] = context.Rip;
             const DWORD64 previousStack = context.Rsp;
             DWORD64 functionBase = 0;
             if (const auto entry = RtlLookupFunctionEntry(context.Rip, &functionBase, nullptr))
@@ -103,8 +101,35 @@ void WriteStack(HANDLE out, CONTEXT context)
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
-        EmergencyWrite(out, "The rest of the stack is unreadable.\n");
+        unreadable = true;
     }
+    return found;
+}
+
+// The module an address is in, and how far into it the address is.
+uintptr_t ModuleOf(DWORD64 address, char (&module)[MAX_PATH])
+{
+    void* base = nullptr;
+    RtlPcToFileHeader(reinterpret_cast<void*>(address), &base);
+    strcpy_s(module, "unknown");
+    if (base)
+        GetModuleFileNameA(static_cast<HMODULE>(base), module, sizeof(module));
+    return static_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(base);
+}
+
+void WriteStack(HANDLE out, const CONTEXT& context)
+{
+    DWORD64 addresses[64];
+    bool unreadable = false;
+    const unsigned count = Unwind(context, addresses, 64, unreadable);
+    for (unsigned i = 0; i < count; ++i)
+    {
+        char module[MAX_PATH];
+        const uintptr_t offset = ModuleOf(addresses[i], module);
+        EmergencyWrite(out, "  #%02u %s+0x%llX\n", i, module, static_cast<unsigned long long>(offset));
+    }
+    if (unreadable)
+        EmergencyWrite(out, "The rest of the stack is unreadable.\n");
 }
 
 LONG WINAPI OnCrash(EXCEPTION_POINTERS* exception)
@@ -451,3 +476,41 @@ const std::filesystem::path& LogPath()
 {
     return path;
 }
+
+#ifdef _WIN32
+void LogStack(void* thread)
+{
+    // The thread runs again before its stack is read, since reading it can take locks the thread may hold, such as
+    // the loader's. A thread that is stuck stays where it was, so its stack reads the same.
+    CONTEXT context{};
+    context.ContextFlags = CONTEXT_FULL;
+    if (SuspendThread(thread) == static_cast<DWORD>(-1))
+    {
+        Log(LogLevel::Info, "Could not stop the thread to read its stack: error %lu.", GetLastError());
+        return;
+    }
+    const BOOL read = GetThreadContext(thread, &context);
+    const DWORD error = GetLastError();
+    ResumeThread(thread);
+    if (!read)
+    {
+        Log(LogLevel::Info, "Could not read the thread's stack: error %lu.", error);
+        return;
+    }
+    DWORD64 addresses[48];
+    bool unreadable = false;
+    const unsigned count = Unwind(context, addresses, 48, unreadable);
+    std::string text;
+    for (unsigned i = 0; i < count; ++i)
+    {
+        char module[MAX_PATH];
+        const uintptr_t offset = ModuleOf(addresses[i], module);
+        char line[MAX_PATH + 48];
+        snprintf(line, sizeof(line), "\n  #%02u %s+0x%llX", i, module, static_cast<unsigned long long>(offset));
+        text += line;
+    }
+    if (unreadable)
+        text += "\n  The rest of the stack is unreadable.";
+    Log(LogLevel::Info, "Its stack:%s", text.c_str());
+}
+#endif

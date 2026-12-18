@@ -138,6 +138,10 @@ void PrepareOverlayWindow();
 void SetupOverlayWindow(GLFWwindow* window);
 // Shows or hides the overlay without taking focus from the game.
 void ShowOverlay(GLFWwindow* window, bool visible);
+// Hides the overlay while the main thread is stuck, so the game shows rather than the overlay's last picture, and
+// shows it again. Called from another thread, since the main thread is the one that is stuck. Only on Windows: macOS
+// changes windows only on the main thread, and on X11 GLFW would lose track of a window another connection hid.
+void HideStuckOverlay(GLFWwindow* window, bool hide);
 // Fits the overlay to the game's window beyond its bounds: on macOS its level, just above the game's, and its rounded
 // corners. Call before the overlay first shows and on every pass while it shows, since the game's layer can change.
 // behind keeps it right above the game, below the windows in front of the game, and is only given where

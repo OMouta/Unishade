@@ -1547,6 +1547,14 @@ void ShowOverlay(GLFWwindow* window, bool visible)
         ShowWindow(overlay, SW_HIDE);
 }
 
+void HideStuckOverlay(GLFWwindow* window, bool hide)
+{
+    // DWM cloaks a window without waiting for the thread that owns it, unlike ShowWindow, which would wait for the stuck
+    // thread to take the message. Cloaking leaves the window's own state alone, which the main thread keeps track of.
+    const BOOL cloak = hide;
+    DwmSetWindowAttribute(glfwGetWin32Window(window), DWMWA_CLOAK, &cloak, sizeof(cloak));
+}
+
 bool IsTopmost(HWND window)
 {
     return (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;

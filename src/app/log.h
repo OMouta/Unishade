@@ -46,3 +46,9 @@ void ClearNotices();
 
 const std::filesystem::path& LogPath();
 void FlushLog();
+
+#ifdef _WIN32
+// Writes to the log where another of Unishade's threads is: each address of its stack in its module, as a crash has
+// them. thread is a handle that may suspend the thread and read its context.
+void LogStack(void* thread);
+#endif
